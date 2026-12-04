@@ -1,0 +1,447 @@
+"use client";
+
+import type { Editor } from "@tiptap/react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMutation, useQuery } from "convex/react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { Avatar } from "@/components/avatar";
+import { EventCard } from "@/components/event-card";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { event } from "@/lib/event";
+import type { Comment } from "./comments";
+import { MemoEditor, type SaveStatus, type Selection } from "./editor";
+import { MemoSidebar, memoLabel } from "./memo-sidebar";
+import { ReactChips } from "./reactions";
+import { AgentTab, CommentsList, SidePanelTabs } from "./side-panel";
+
+type MemoDoc = NonNullable<ReturnType<typeof useQuery<typeof api.memos.get>>>;
+
+// One memo, as the homepage (Memo 00, "home") or as a working doc ("doc").
+// Both share the reader, inline comments, and reacts.
+export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "doc" }) {
+  const me = useQuery(api.profiles.me);
+  const discussion = useQuery(api.memos.discussion, { memoId: memo._id });
+  const save = useMutation(api.memos.save);
+  const addComment = useMutation(api.memos.comment);
+
+  const canParticipate = !!me?.canParticipate;
+  const canEditBody = canParticipate && (!memo.home || !!me?.isAdmin);
+  const myProfileId = me?.profile?._id;
+
+  const editorRef = useRef<Editor | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const flushRef = useRef<(() => Promise<void>) | null>(null);
+  const [mode, setMode] = useState<"editing" | "reading">("editing");
+  const [status, setStatus] = useState<SaveStatus>("saved");
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [pending, setPending] = useState<Selection | null>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const [anchors, setAnchors] = useState<string[]>([]);
+  const [tab, setTab] = useState<"comments" | "agent">("comments");
+
+  const editable = canEditBody && mode === "editing";
+
+  const onSave = useCallback(
+    async (body: string, text: string) => {
+      await save({ id: memo._id, body, text });
+    },
+    [memo._id, save],
+  );
+
+  const comments = useMemo(() => (discussion?.comments ?? []) as Comment[], [discussion]);
+  const reactions = discussion?.reactions ?? [];
+  const repliesTo = (id: Id<"memoComments">) => comments.filter((c) => c.parentId === id);
+  const rank = (id?: string) => {
+    const i = id ? anchors.indexOf(id) : -1;
+    return i === -1 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  const threads = comments
+    .filter((c) => !c.parentId)
+    .sort((a, b) => rank(a.anchorId) - rank(b.anchorId) || a._creationTime - b._creationTime);
+  const openInline = threads.filter((c) => c.anchorId && !c.resolved);
+
+  // Commenting on a selection needs the anchor mark written into the doc, so it's for
+  // people who can edit this memo. On the homepage others comment on the whole memo.
+  const canCommentInline = canEditBody;
+
+  function startInline() {
+    if (!selection) return;
+    setPending(selection);
+    setTab("comments");
+    setActive(null);
+  }
+
+  async function submitInline(body: string) {
+    const editor = editorRef.current;
+    if (!pending || !editor) return;
+    const anchorId = crypto.randomUUID();
+    editor
+      .chain()
+      .setTextSelection({ from: pending.from, to: pending.to })
+      .setMark("comment", { id: anchorId })
+      .run();
+    await flushRef.current?.();
+    await addComment({ memoId: memo._id, body, anchorId, quote: pending.quote });
+    setPending(null);
+    setActive(anchorId);
+  }
+
+  function focusAnchor(anchorId: string) {
+    setActive(anchorId);
+    document
+      .querySelector(`[data-comment-id="${CSS.escape(anchorId)}"]`)
+      ?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  function focusThread(anchorId: string) {
+    setActive(anchorId);
+    setTab("comments");
+    document
+      .getElementById(`thread-${anchorId}`)
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  // Pink highlights for open human threads; the active one stronger.
+  const highlightCss = openInline
+    .map(
+      (c) =>
+        `[data-comment-id="${CSS.escape(c.anchorId!)}"]{background:${
+          c.anchorId === active ? "#FFB3C8" : "#FFD1DE"
+        };border-bottom:2px solid #FF5C8A;cursor:pointer}`,
+    )
+    .join("\n");
+
+  const editorEl = (
+    <div className="relative">
+      <MemoEditor
+        key={editable ? "edit" : "read"}
+        body={memo.body}
+        editable={editable}
+        onSave={onSave}
+        onReady={(e) => {
+          editorRef.current = e;
+          setEditor(e);
+        }}
+        onSelect={setSelection}
+        onAnchorClick={focusThread}
+        onAnchorsChange={setAnchors}
+        onStatus={setStatus}
+        flushRef={flushRef}
+      />
+      {canCommentInline && selection && !pending && (
+        <button
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={startInline}
+          style={{ top: selection.top - 4 }}
+          className="absolute right-0 z-20 rounded-lg bg-human px-3 py-1.5 font-sans text-sm font-bold text-ink shadow-sm hover:bg-human-tint-2 xl:-right-6 xl:translate-x-full"
+        >
+          Comment
+        </button>
+      )}
+    </div>
+  );
+
+  const reacts = (
+    <ReactChips
+      memoId={memo._id}
+      reactions={reactions.filter((r) => !r.commentId)}
+      myProfileId={myProfileId}
+      canReact={canParticipate}
+    />
+  );
+
+  const commentsList = (
+    <CommentsList
+      threads={threads}
+      repliesTo={repliesTo}
+      anchors={anchors}
+      active={active}
+      pending={pending}
+      canComment={canParticipate}
+      myProfileId={myProfileId}
+      reactions={reactions}
+      onFocusAnchor={focusAnchor}
+      onSubmitPending={submitInline}
+      onCancelPending={() => setPending(null)}
+      onSubmitGeneral={(body) => addComment({ memoId: memo._id, body }).then(() => {})}
+      showFilters={variant === "doc"}
+      emptyNote={<JoinNote me={me} canEdit={canCommentInline} />}
+    />
+  );
+
+  if (variant === "home")
+    return (
+      <div className="mx-auto grid max-w-[1360px] gap-12 px-5 pt-10 sm:px-8 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,700px)_minmax(260px,1fr)]">
+        <style>{highlightCss}</style>
+        <aside aria-label="Event" className="flex flex-col gap-7">
+          <EventCard />
+          <div className="hidden lg:block">
+            <MemoSidebar variant="home" current={memo.slug} />
+          </div>
+        </aside>
+        <article className="min-w-0">
+          <p className="mb-4 font-mono text-[13px] text-muted">{event.kicker}</p>
+          <h1 className="mb-7 text-[clamp(52px,6vw,92px)] leading-[0.92] font-black tracking-[-0.045em]">
+            {event.headline[0]} <span className="text-agent">{event.headline[1]}</span>.
+          </h1>
+          {editorEl}
+          <div className="mt-8">{reacts}</div>
+          <p className="mt-8 text-base text-muted">
+            Everything is publicly readable, by people and by LLMs. Accepted attendees can
+            comment, react and submit memos.
+          </p>
+        </article>
+        <aside aria-label="Margin comments" className="xl:pt-56">
+          {commentsList}
+        </aside>
+        <div className="lg:hidden">
+          <MemoSidebar variant="home" current={memo.slug} />
+        </div>
+      </div>
+    );
+
+  return (
+    <div>
+      <style>{highlightCss}</style>
+      <DocHeader memo={memo} canEdit={canEditBody} mode={mode} setMode={setMode} myProfileId={myProfileId} isAdmin={!!me?.isAdmin} />
+      <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_380px]">
+        <aside className="hidden border-r border-line p-5 lg:block">
+          <MemoSidebar variant="doc" current={memo.slug} />
+        </aside>
+        <section className="min-w-0">
+          {editable && editor && (
+            <Toolbar editor={editor} status={status} onComment={startInline} canComment={!!selection} />
+          )}
+          <article className="mx-auto max-w-[760px] px-5 py-10 sm:px-10">
+            <Title id={memo._id} title={memo.title} editable={editable} />
+            <Byline memo={memo} />
+            <div className="mt-8">{editorEl}</div>
+            <div className="mt-10">{reacts}</div>
+            <DeleteMemo memo={memo} myProfileId={myProfileId} isAdmin={!!me?.isAdmin} />
+          </article>
+        </section>
+        <aside className="border-t border-line xl:border-t-0 xl:border-l">
+          <SidePanelTabs tab={tab} onTab={setTab} count={threads.filter((t) => !t.resolved).length} />
+          <div className="p-5">{tab === "comments" ? commentsList : <AgentTab slug={memo.slug} />}</div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function JoinNote({
+  me,
+  canEdit,
+}: {
+  me: ReturnType<typeof useQuery<typeof api.profiles.me>>;
+  canEdit: boolean;
+}): ReactNode {
+  if (canEdit) return "No comments yet. Select text in the memo to comment on it.";
+  if (me?.canParticipate) return "No comments yet.";
+  if (me)
+    return (
+      <>
+        No comments yet. You can comment once your <Link href="/rsvp" className="underline">RSVP</Link> is accepted.
+      </>
+    );
+  return (
+    <>
+      No comments yet. <Link href="/rsvp" className="underline">Request an invite</Link> to comment and react.
+    </>
+  );
+}
+
+function DocHeader({
+  memo,
+  canEdit,
+  mode,
+  setMode,
+  myProfileId,
+  isAdmin,
+}: {
+  memo: MemoDoc;
+  canEdit: boolean;
+  mode: "editing" | "reading";
+  setMode: (m: "editing" | "reading") => void;
+  myProfileId?: Id<"profiles">;
+  isAdmin: boolean;
+}) {
+  const publish = useMutation(api.memos.publish);
+  const canPublish = memo.draft && (memo.authorId === myProfileId || isAdmin);
+  return (
+    <div className="flex flex-wrap items-center gap-4 border-b border-line px-5 py-3 sm:px-8">
+      <p className="min-w-0 truncate text-[17px]">
+        <Link href="/memos" className="text-muted no-underline">
+          Memos
+        </Link>{" "}
+        <span className="text-muted">/</span>{" "}
+        {memo.draft ? memo.title : memoLabel({ ...memo, home: !!memo.home })}
+      </p>
+      <div className="ml-auto flex items-center gap-3">
+        {canEdit && (
+          <label className="flex items-center gap-2 text-muted">
+            Mode
+            <select
+              value={mode}
+              onChange={(e) => setMode(e.target.value as "editing" | "reading")}
+              className="rounded-lg border-[1.5px] border-line bg-white px-3 py-2 text-ink"
+            >
+              <option value="editing">Editing</option>
+              <option value="reading">Reading</option>
+            </select>
+          </label>
+        )}
+        {canPublish && (
+          <button
+            onClick={() => publish({ id: memo._id })}
+            className="rounded-lg bg-ink px-5 py-2.5 font-bold text-white hover:bg-agent"
+          >
+            Publish memo
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Toolbar({
+  editor,
+  status,
+  onComment,
+  canComment,
+}: {
+  editor: Editor;
+  status: SaveStatus;
+  onComment: () => void;
+  canComment: boolean;
+}) {
+  const c = () => editor.chain().focus();
+  const btn = "rounded-lg px-3 py-2 hover:bg-surface";
+  return (
+    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b border-line bg-white/95 px-5 py-2.5 backdrop-blur sm:px-10">
+      <button className={`${btn} font-bold`} onClick={() => c().toggleBold().run()} aria-label="Bold">
+        B
+      </button>
+      <button className={`${btn} font-serif italic`} onClick={() => c().toggleItalic().run()} aria-label="Italic">
+        I
+      </button>
+      <button className={`${btn} font-bold`} onClick={() => c().toggleHeading({ level: 2 }).run()}>
+        H2
+      </button>
+      <button className={btn} onClick={() => c().toggleBulletList().run()}>
+        List
+      </button>
+      <span className="mx-1 h-6 w-px bg-line" />
+      <button
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onComment}
+        disabled={!canComment}
+        title={canComment ? undefined : "Select text to comment on it"}
+        className="rounded-lg bg-human-tint px-4 py-2 hover:bg-human-tint-2 disabled:opacity-50"
+      >
+        Comment
+      </button>
+      <span
+        className={`ml-auto text-sm ${status === "error" ? "text-reject" : "text-muted"}`}
+        aria-live="polite"
+      >
+        {status === "saving" ? "Saving…" : status === "error" ? "Not saved. Check your connection." : "Saved"}
+      </span>
+    </div>
+  );
+}
+
+function Byline({ memo }: { memo: MemoDoc }) {
+  const updated = new Date(memo.updatedAt).toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const session = event.sessions.find((s) => s.memo === memo.slug);
+  const parts: ReactNode[] = [];
+  if (memo.sourceUrl)
+    parts.push(
+      <span key="src">
+        Summary of{" "}
+        <a href={memo.sourceUrl} className="underline" rel="noopener noreferrer">
+          {memo.sourceAuthor ? `${memo.sourceAuthor}’s post` : "the original"}
+        </a>
+      </span>,
+    );
+  else if (memo.author && !memo.author.bot)
+    parts.push(
+      <span key="a" className="inline-flex items-center gap-1.5">
+        <Avatar name={memo.author.name} image={memo.author.image} size={20} />
+        {memo.author.name}
+      </span>,
+    );
+  else parts.push(<span key="o">Open for an author</span>);
+  if (session) parts.push(<span key="s">session {session.time}, {session.room}</span>);
+  parts.push(
+    <span key="e">
+      edited {updated}
+      {memo.editor && !memo.editor.bot ? ` by ${memo.editor.name}` : ""}
+    </span>,
+  );
+  return (
+    <p className="mt-3 flex flex-wrap items-center gap-x-1.5 text-muted">
+      {parts.map((p, i) => (
+        <span key={i} className="inline-flex items-center gap-1.5">
+          {i > 0 && <span aria-hidden="true">·</span>}
+          {p}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function Title({ id, title, editable }: { id: Id<"memos">; title: string; editable: boolean }) {
+  const save = useMutation(api.memos.save);
+  const [draft, setDraft] = useState<string | null>(null);
+  const cls =
+    "w-full bg-transparent text-[clamp(2.25rem,4.5vw,3.6rem)] leading-[1.02] font-black tracking-[-0.04em]";
+  if (!editable) return <h1 className={cls}>{title}</h1>;
+  return (
+    <h1>
+      <textarea
+        rows={1}
+        value={draft ?? title}
+        onChange={(e) => setDraft(e.target.value.replace(/\n/g, ""))}
+        onBlur={async () => {
+          if (draft !== null && draft.trim() && draft !== title) await save({ id, title: draft });
+          setDraft(null);
+        }}
+        aria-label="Memo title"
+        className={`${cls} field-sizing-content resize-none focus:outline-none`}
+      />
+    </h1>
+  );
+}
+
+function DeleteMemo({
+  memo,
+  myProfileId,
+  isAdmin,
+}: {
+  memo: MemoDoc;
+  myProfileId?: Id<"profiles">;
+  isAdmin: boolean;
+}) {
+  const remove = useMutation(api.memos.remove);
+  const router = useRouter();
+  if (memo.home || !(isAdmin || (myProfileId && memo.authorId === myProfileId))) return null;
+  return (
+    <button
+      onClick={async () => {
+        if (!window.confirm("Delete this memo and all its comments?")) return;
+        await remove({ id: memo._id });
+        router.push("/memos");
+      }}
+      className="mt-12 text-sm text-reject underline"
+    >
+      Delete this memo
+    </button>
+  );
+}

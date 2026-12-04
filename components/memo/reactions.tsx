@@ -4,58 +4,60 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
-export const EMOJI = ["👍", "❤️", "💡", "🤔", "🎯"];
+// Named reacts, from the handoff (a draft list; tune here).
+export const REACTS = [
+  { kind: "agree", label: "agree" },
+  { kind: "crux", label: "crux" },
+  { kind: "citation", label: "citation needed" },
+  { kind: "trade", label: "would trade on this" },
+] as const;
+type Kind = (typeof REACTS)[number]["kind"];
 
 export type Reaction = {
   commentId: Id<"memoComments"> | null;
-  emoji: string;
+  kind: string;
   profileId: Id<"profiles">;
   name: string;
 };
 
-// Reactions on the memo itself (commentId unset) or on one comment.
-export function Reactions({
+export function ReactChips({
   memoId,
   commentId,
   reactions,
   myProfileId,
   canReact,
-  compact = false,
+  small = false,
 }: {
   memoId: Id<"memos">;
   commentId?: Id<"memoComments">;
   reactions: Reaction[];
   myProfileId?: Id<"profiles">;
   canReact: boolean;
-  compact?: boolean;
+  small?: boolean;
 }) {
   const toggle = useMutation(api.memos.toggleReaction);
-  const shown = compact
-    ? EMOJI.filter((e) => reactions.some((r) => r.emoji === e)).concat(
-        canReact && !reactions.some((r) => r.emoji === "👍") ? ["👍"] : [],
-      )
-    : EMOJI;
+  // On comments, show only reacts someone used, plus the ones you can add.
+  const shown = small && !canReact ? REACTS.filter((r) => reactions.some((x) => x.kind === r.kind)) : REACTS;
+  if (shown.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {shown.map((emoji) => {
-        const who = reactions.filter((r) => r.emoji === emoji);
+    <div className="flex flex-wrap gap-2 font-sans">
+      {shown.map(({ kind, label }) => {
+        const who = reactions.filter((r) => r.kind === kind);
         const mine = who.some((r) => r.profileId === myProfileId);
         return (
           <button
-            key={emoji}
+            key={kind}
+            type="button"
             disabled={!canReact}
-            title={who.map((r) => r.name).join(", ") || undefined}
-            onClick={() => toggle({ memoId, commentId, emoji })}
-            className={`flex items-center gap-1 rounded-full border text-sm ${
-              compact ? "px-2 py-0.5" : "px-3 py-1"
-            } ${
-              mine
-                ? "border-leaf bg-leaf-light"
-                : "border-mist bg-paper enabled:hover:border-leaf"
-            } disabled:cursor-default`}
+            aria-pressed={mine}
+            title={who.length ? who.map((r) => r.name).join(", ") : canReact ? undefined : "Accepted attendees can react"}
+            onClick={() => toggle({ memoId, commentId, kind: kind as Kind })}
+            className={`rounded-full border-[1.5px] border-ink ${
+              small ? "px-2.5 py-0.5 text-xs" : "px-3.5 py-2 text-sm"
+            } ${mine ? "bg-ink text-white" : "bg-white text-ink enabled:hover:border-agent"} disabled:cursor-default`}
           >
-            <span>{emoji}</span>
-            {who.length > 0 && <span className="tabular-nums">{who.length}</span>}
+            {label}
+            {who.length > 0 && <span className="ml-1.5 tabular-nums opacity-70">{who.length}</span>}
           </button>
         );
       })}

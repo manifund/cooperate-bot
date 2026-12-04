@@ -1,95 +1,64 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMutation, useQuery } from "convex/react";
-import { ConvexError } from "convex/values";
-import { useState, type FormEvent } from "react";
+import { useQuery } from "convex/react";
 import { Avatar } from "@/components/avatar";
+import { memoHref, memoLabel } from "@/components/memo/memo-sidebar";
 import { api } from "@/convex/_generated/api";
 
 export default function Memos() {
   const memos = useQuery(api.memos.list);
   const me = useQuery(api.profiles.me);
   return (
-    <main className="mx-auto max-w-4xl px-5 py-12">
+    <main className="mx-auto max-w-4xl px-5 py-12 sm:px-8">
       <div className="flex flex-wrap items-end gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Memos</h1>
-          <p className="mt-2 max-w-xl text-canopy-soft">
-            Each session starts with silent reading of one of these. Anyone
-            can read; accepted attendees can edit, comment, and react.
+          <h1 className="text-5xl font-black tracking-[-0.04em]">Memos</h1>
+          <p className="mt-3 max-w-xl text-muted">
+            Each session starts with silent reading of one of these. Anyone can read;
+            accepted attendees can edit, comment and react.
           </p>
         </div>
+        {me?.canParticipate && (
+          <Link
+            href="/memos/new"
+            className="ml-auto rounded-lg border-[1.5px] border-dashed border-ink px-4 py-2.5 font-medium no-underline"
+          >
+            + New memo
+          </Link>
+        )}
       </div>
-      {me?.canParticipate && <NewMemo />}
-      <ul className="mt-8 divide-y divide-mist border-y border-mist">
+      <ul className="mt-10 divide-y divide-line border-y border-line">
         {memos?.map((m) => (
           <li key={m._id}>
-            <Link
-              href={`/memos/${m._id}`}
-              className="group block py-5 no-underline"
-            >
-              <h2 className="text-xl font-semibold group-hover:text-leaf">
-                {m.title}
+            <Link href={memoHref(m)} className="group block py-5 no-underline hover:text-ink">
+              <h2 className="text-xl font-bold group-hover:text-agent">
+                {m.number === undefined && m.sourceUrl ? `↳ mirror: ${m.title}` : memoLabel(m)}
+                {m.draft && <span className="ml-2 text-sm font-normal text-agent-text">draft</span>}
               </h2>
-              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-canopy-soft">
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                 {m.sourceAuthor ? (
-                  <span>Mirrored from {m.sourceAuthor}</span>
+                  <span>Summary of {m.sourceAuthor}’s post</span>
                 ) : m.author && !m.author.bot ? (
                   <span className="flex items-center gap-1.5">
                     <Avatar name={m.author.name} image={m.author.image} size={18} />
                     {m.author.name}
                   </span>
+                ) : m.home ? (
+                  <span>The homepage</span>
                 ) : (
                   <span>Open for an author</span>
                 )}
                 <span>{m.words} words</span>
-                <span>
-                  {m.commentCount === 1
-                    ? "1 comment"
-                    : `${m.commentCount} comments`}
-                </span>
+                <span>{m.commentCount === 1 ? "1 comment" : `${m.commentCount} comments`}</span>
               </p>
               {m.excerpt && (
-                <p className="mt-2 line-clamp-2 font-serif text-[1.05rem] text-canopy-soft">
-                  {m.excerpt}
-                </p>
+                <p className="mt-2 line-clamp-2 font-serif text-[1.05rem] text-muted">{m.excerpt}</p>
               )}
             </Link>
           </li>
         ))}
       </ul>
     </main>
-  );
-}
-
-function NewMemo() {
-  const create = useMutation(api.memos.create);
-  const router = useRouter();
-  const [title, setTitle] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    try {
-      const id = await create({ title });
-      router.push(`/memos/${id}`);
-    } catch (err) {
-      setError(err instanceof ConvexError ? String(err.data) : "Couldn't create it.");
-    }
-  }
-  return (
-    <form onSubmit={submit} className="mt-8 flex flex-wrap gap-2">
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="Title of a memo you'll write"
-        className="min-w-0 flex-1 rounded-full border border-mist bg-paper px-4 py-2"
-      />
-      <button className="rounded-full bg-canopy px-5 py-2 text-sky hover:bg-leaf">
-        Start a memo
-      </button>
-      {error && <p className="w-full text-warn">{error}</p>}
-    </form>
   );
 }

@@ -1,33 +1,75 @@
 import { ConvexError, v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { mutation, query, type QueryCtx } from "./_generated/server";
 import { loadProfiles } from "./lib/profiles";
 import { getViewer, requireParticipant } from "./lib/viewer";
+import { REACT_KINDS, reactKind } from "./schema";
 
 const EMPTY_DOC = JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] });
 
-// The forum listing: newest activity first, with comment counts.
+const isDraft = (m: Doc<"memos">) => m.status === "draft";
+
+export function slugify(title: string) {
+  return (
+    title
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[^\w\s-]/g, "")
+      .trim()
+      .replace(/[\s_-]+/g, "-")
+      .slice(0, 60) || "memo"
+  );
+}
+
+async function uniqueSlug(ctx: QueryCtx, title: string) {
+  const base = slugify(title);
+  for (let i = 1; ; i++) {
+    const slug = i === 1 ? base : `${base}-${i}`;
+    const taken = await ctx.db
+      .query("memos")
+      .withIndex("by_slug", (q) => q.eq("slug", slug))
+      .first();
+    if (!taken) return slug;
+  }
+}
+
+// By slug, or by id for links made before slugs.
+async function findMemo(ctx: QueryCtx, slugOrId: string) {
+  const bySlug = await ctx.db
+    .query("memos")
+    .withIndex("by_slug", (q) => q.eq("slug", slugOrId))
+    .first();
+  if (bySlug) return bySlug;
+  const id = ctx.db.normalizeId("memos", slugOrId);
+  return id ? await ctx.db.get(id) : null;
+}
+
+// The sidebar and index: numbered memos in order, then mirrors, then the rest.
+// Drafts show only to their author.
 export const list = query({
   args: {},
   handler: async (ctx) => {
-    const memos = await ctx.db
-      .query("memos")
-      .withIndex("by_updated")
-      .order("desc")
-      .collect();
+    const viewer = await getViewer(ctx);
+    const all = await ctx.db.query("memos").collect();
+    const visible = all.filter(
+      (m) => !isDraft(m) || (viewer?.profile && m.authorId === viewer.profile._id),
+    );
     const authors = await loadProfiles(
       ctx,
-      memos.map((m) => m.authorId),
+      visible.map((m) => m.authorId),
     );
-    return await Promise.all(
-      memos.map(async (m) => {
+    const rows = await Promise.all(
+      visible.map(async (m) => {
         const comments = await ctx.db
           .query("memoComments")
           .withIndex("by_memo", (q) => q.eq("memoId", m._id))
           .collect();
         return {
           _id: m._id,
-          _creationTime: m._creationTime,
+          slug: m.slug ?? m._id,
+          number: m.number,
+          home: !!m.home,
+          draft: isDraft(m),
           title: m.title,
           excerpt: m.text.slice(0, 280),
           words: m.text.split(/\s+/).filter(Boolean).length,
@@ -39,21 +81,40 @@ export const list = query({
         };
       }),
     );
+    const group = (r: (typeof rows)[number]) =>
+      r.draft ? 0 : r.number !== undefined ? 1 : r.sourceUrl ? 2 : 3;
+    return rows.sort(
+      (a, b) =>
+        group(a) - group(b) ||
+        (a.number ?? 0) - (b.number ?? 0) ||
+        b.updatedAt - a.updatedAt,
+    );
   },
 });
 
 export const get = query({
-  args: { id: v.string() },
-  handler: async (ctx, { id }) => {
-    const memoId = ctx.db.normalizeId("memos", id);
-    const memo = memoId ? await ctx.db.get(memoId) : null;
+  args: { slug: v.string() },
+  handler: async (ctx, { slug }) => {
+    const memo = await findMemo(ctx, slug);
     if (!memo) return null;
     const people = await loadProfiles(ctx, [memo.authorId, memo.updatedBy]);
     return {
       ...memo,
+      slug: memo.slug ?? memo._id,
+      draft: isDraft(memo),
       author: people.get(memo.authorId) ?? null,
       editor: people.get(memo.updatedBy) ?? null,
     };
+  },
+});
+
+// Memo 00, the homepage.
+export const home = query({
+  args: {},
+  handler: async (ctx) => {
+    const memo = (await ctx.db.query("memos").collect()).find((m) => m.home);
+    if (!memo) return null;
+    return { ...memo, slug: memo.slug ?? memo._id, draft: false, author: null, editor: null };
   },
 });
 
@@ -63,18 +124,42 @@ export const create = mutation({
     const me = await requireParticipant(ctx);
     const clean = title.trim();
     if (!clean) throw new ConvexError("Give your memo a title.");
-    return await ctx.db.insert("memos", {
+    const slug = await uniqueSlug(ctx, clean);
+    await ctx.db.insert("memos", {
       title: clean,
+      slug,
+      status: "draft",
       authorId: me._id,
       body: EMPTY_DOC,
       text: "",
       updatedAt: Date.now(),
       updatedBy: me._id,
     });
+    return slug;
+  },
+});
+
+// Publishing gives the memo the next number and puts it in everyone's sidebar.
+export const publish = mutation({
+  args: { id: v.id("memos") },
+  handler: async (ctx, { id }) => {
+    const me = await requireParticipant(ctx);
+    const viewer = await getViewer(ctx);
+    const memo = await ctx.db.get(id);
+    if (!memo) throw new ConvexError("Memo not found.");
+    if (memo.authorId !== me._id && !viewer?.isAdmin)
+      throw new ConvexError("Only the author can publish this memo.");
+    const numbers = (await ctx.db.query("memos").collect())
+      .map((m) => m.number ?? -1);
+    await ctx.db.patch(id, {
+      status: "published",
+      number: memo.number ?? Math.max(0, ...numbers) + 1,
+    });
   },
 });
 
 // Saves the whole document (last write wins), like a shared doc without live cursors.
+// The homepage memo is organizers-only.
 export const save = mutation({
   args: {
     id: v.id("memos"),
@@ -86,6 +171,8 @@ export const save = mutation({
     const me = await requireParticipant(ctx);
     const memo = await ctx.db.get(id);
     if (!memo) throw new ConvexError("Memo not found.");
+    if (memo.home && !(await getViewer(ctx))?.isAdmin)
+      throw new ConvexError("Only organizers can edit the homepage.");
     if (body !== undefined) JSON.parse(body); // must be a Tiptap document
     await ctx.db.patch(id, {
       ...(title?.trim() ? { title: title.trim() } : {}),
@@ -102,7 +189,7 @@ export const remove = mutation({
     const me = await requireParticipant(ctx);
     const viewer = await getViewer(ctx);
     const memo = await ctx.db.get(id);
-    if (!memo) return;
+    if (!memo || memo.home) return;
     if (memo.authorId !== me._id && !viewer?.isAdmin)
       throw new ConvexError("Only the author can delete a memo.");
     for (const table of ["memoComments", "reactions"] as const) {
@@ -116,7 +203,7 @@ export const remove = mutation({
   },
 });
 
-// Comments (inline and bottom) and reactions for one memo.
+// Comments (inline and general) and reactions for one memo.
 export const discussion = query({
   args: { memoId: v.id("memos") },
   handler: async (ctx, { memoId }) => {
@@ -139,7 +226,7 @@ export const discussion = query({
       })),
       reactions: reactions.map((r) => ({
         commentId: r.commentId ?? null,
-        emoji: r.emoji,
+        kind: r.emoji,
         profileId: r.profileId,
         name: people.get(r.profileId)?.name ?? "Someone",
       })),
@@ -200,11 +287,11 @@ export const toggleReaction = mutation({
   args: {
     memoId: v.id("memos"),
     commentId: v.optional(v.id("memoComments")),
-    emoji: v.string(),
+    kind: reactKind,
   },
-  handler: async (ctx, { memoId, commentId, emoji }) => {
+  handler: async (ctx, { memoId, commentId, kind }) => {
     const me = await requireParticipant(ctx);
-    if ([...emoji].length > 4) throw new ConvexError("One emoji, please.");
+    if (!REACT_KINDS.includes(kind)) throw new ConvexError("Unknown react.");
     const existing = await ctx.db
       .query("reactions")
       .withIndex("by_target_profile_emoji", (q) =>
@@ -212,7 +299,7 @@ export const toggleReaction = mutation({
           .eq("memoId", memoId)
           .eq("commentId", commentId as Id<"memoComments"> | undefined)
           .eq("profileId", me._id)
-          .eq("emoji", emoji),
+          .eq("emoji", kind),
       )
       .unique();
     if (existing) await ctx.db.delete(existing._id);
@@ -221,7 +308,7 @@ export const toggleReaction = mutation({
         memoId,
         commentId,
         profileId: me._id,
-        emoji,
+        emoji: kind,
       });
   },
 });

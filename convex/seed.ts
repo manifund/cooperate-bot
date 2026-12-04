@@ -34,6 +34,9 @@ const ul = (items: string[]): JSONContent => ({
 
 type Seed = {
   title: string;
+  slug: string;
+  number?: number;
+  home?: boolean;
   sourceUrl?: string;
   sourceAuthor?: string;
   content: JSONContent[];
@@ -43,7 +46,27 @@ type Seed = {
 // someone will write.
 const MEMOS: Seed[] = [
   {
+    // Memo 00 is the homepage. Its title is the big headline (lib/event.ts sets the
+    // styling); the body is the pitch, and it takes comments like any memo.
+    title: "cooperate.bot",
+    slug: "cooperate-bot",
+    number: 0,
+    home: true,
+    content: [
+      p(
+        "cooperate.bot is a one-day workshop for humans and AIs to discuss cooperation, through deals, trade, rights and personhood.",
+      ),
+      p(
+        "Most sessions are thirty minutes. The first ten to fifteen are spent silently reading and commenting on one public memo, right here on the site; the rest is talk.",
+      ),
+      p(
+        "Why bother? The way we align humans with humans, and humans with firms and nations, often routes through rights and trade. Rights and deals might scale better to ASI than prosaic alignment techniques, and they may be more tractable than welfare and consciousness.",
+      ),
+    ],
+  },
+  {
     title: "A taxonomy of barriers to trading with early misaligned AIs",
+    slug: "barriers-to-trading-with-early-misaligned-ais",
     sourceAuthor: "Alexa Pan",
     sourceUrl:
       "https://www.lesswrong.com/posts/wHc2w6WuHev42d4n8/a-taxonomy-of-barriers-to-trading-with-early-misaligned-ais",
@@ -72,6 +95,7 @@ const MEMOS: Seed[] = [
   },
   {
     title: "Making credible deals with AI",
+    slug: "making-credible-deals-with-ai",
     sourceAuthor: "Ram Potham",
     sourceUrl:
       "https://www.lesswrong.com/posts/feviT2t3EgzmZZhGb/making-credible-deals-with-ai",
@@ -101,7 +125,9 @@ const MEMOS: Seed[] = [
     ],
   },
   {
-    title: "What's hard about agentic wallets",
+    title: "What’s hard about agentic wallets",
+    slug: "agentic-wallets",
+    number: 1,
     content: [
       p("Stub. Claim this memo by editing it."),
       ul([
@@ -113,6 +139,8 @@ const MEMOS: Seed[] = [
   },
   {
     title: "Legal status of ACorps",
+    slug: "legal-status-of-acorps",
+    number: 2,
     content: [
       p("Stub. Claim this memo by editing it."),
       ul([
@@ -124,6 +152,8 @@ const MEMOS: Seed[] = [
   },
   {
     title: "Open questions in making deals with AI",
+    slug: "open-questions-in-deals-with-ai",
+    number: 3,
     content: [
       p("Stub. Claim this memo by editing it."),
       ul([
@@ -135,8 +165,23 @@ const MEMOS: Seed[] = [
   },
   {
     title: "A public letter in support of AI rights",
+    slug: "public-letter-for-ai-rights",
+    number: 4,
     content: [
       p("Stub. Draft the letter here; comment inline on wording."),
+    ],
+  },
+  {
+    title: "Funding & fieldbuilding",
+    slug: "funding-and-fieldbuilding",
+    number: 5,
+    content: [
+      p("Stub. Claim this memo by editing it."),
+      ul([
+        "Who funds AI rights and deals work today?",
+        "What would a fellowship or incubator for this field look like?",
+        "What should Manifund and Mox do next?",
+      ]),
     ],
   },
 ];
@@ -175,14 +220,32 @@ export const all = internalMutation({
     }
 
     const bot = await botProfile(ctx);
-    const titles = new Set(
-      (await ctx.db.query("memos").collect()).map((m) => m.title),
-    );
+    const existing = await ctx.db.query("memos").collect();
+    // Match on slug, or on title (ignoring curly quotes) for rows seeded before slugs.
+    const norm = (t: string) => t.replace(/[‘’]/g, "'");
     let added = 0;
+    let updated = 0;
     for (const [i, m] of MEMOS.entries()) {
-      if (titles.has(m.title)) continue;
+      const row = existing.find(
+        (e) => e.slug === m.slug || norm(e.title) === norm(m.title),
+      );
+      if (row) {
+        if (row.slug !== m.slug || row.number !== m.number || !!row.home !== !!m.home) {
+          await ctx.db.patch(row._id, {
+            slug: m.slug,
+            number: m.number,
+            home: m.home,
+            title: m.title,
+          });
+          updated++;
+        }
+        continue;
+      }
       await ctx.db.insert("memos", {
         title: m.title,
+        slug: m.slug,
+        number: m.number,
+        home: m.home,
         authorId: bot,
         body: JSON.stringify({ type: "doc", content: m.content }),
         text: plainText(m.content),
@@ -193,6 +256,6 @@ export const all = internalMutation({
       });
       added++;
     }
-    return { channels: CHANNELS.length, memosAdded: added };
+    return { channels: CHANNELS.length, memosAdded: added, memosUpdated: updated };
   },
 });

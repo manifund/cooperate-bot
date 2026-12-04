@@ -1,19 +1,16 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Newsreader } from "next/font/google";
+import { Geist, Geist_Mono, Literata } from "next/font/google";
 import type { ReactNode } from "react";
-import { SiteHeader } from "@/components/site-header";
+import { RsvpBar } from "@/components/rsvp-bar";
+import { TopBar } from "@/components/top-bar";
 import { event } from "@/lib/event";
 import { Providers } from "./providers";
 import "./globals.css";
 
-const bricolage = Bricolage_Grotesque({
-  variable: "--font-bricolage",
-  subsets: ["latin"],
-  axes: ["opsz", "wdth"],
-});
-
-const newsreader = Newsreader({
-  variable: "--font-newsreader",
+const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const literata = Literata({
+  variable: "--font-literata",
   subsets: ["latin"],
   style: ["normal", "italic"],
   axes: ["opsz"],
@@ -29,11 +26,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${bricolage.variable} ${newsreader.variable} antialiased`}
+      className={`${geist.variable} ${geistMono.variable} ${literata.variable} antialiased`}
     >
       <body className="min-h-dvh">
         <Providers>
-          <SiteHeader />
+          <TopBar />
+          <RsvpBar />
           {children}
         </Providers>
       </body>
