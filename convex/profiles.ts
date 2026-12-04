@@ -83,6 +83,27 @@ export const rsvp = mutation({
   },
 });
 
+// Organizers get an accepted profile as soon as they sign in, so they can edit
+// and show up on /people without filling in the RSVP form.
+export const claimOrganizer = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await getViewer(ctx);
+    if (!viewer?.isAdmin) return null;
+    if (viewer.profile) {
+      if (viewer.profile.status !== "accepted")
+        await ctx.db.patch(viewer.profile._id, { status: "accepted" });
+      return viewer.profile._id;
+    }
+    return await ctx.db.insert("profiles", {
+      email: viewer.email,
+      name: viewer.user.name?.trim() || viewer.email.split("@")[0],
+      image: viewer.user.image ?? undefined,
+      status: "accepted",
+    });
+  },
+});
+
 // Organizer view of every RSVP, including emails and notes.
 export const allForAdmin = query({
   args: {},

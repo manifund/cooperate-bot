@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useQuery } from "convex/react";
+import { useEffect } from "react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { authClient } from "@/lib/auth-client";
 import { Logo } from "./logo";
@@ -18,6 +19,11 @@ export function TopBar() {
   const pathname = usePathname();
   const me = useQuery(api.profiles.me);
   const status = me?.profile?.status;
+  const claimOrganizer = useMutation(api.profiles.claimOrganizer);
+  const needsClaim = !!me?.isAdmin && status !== "accepted";
+  useEffect(() => {
+    if (needsClaim) void claimOrganizer();
+  }, [needsClaim, claimOrganizer]);
   return (
     <header className="border-b border-line">
       <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-8">

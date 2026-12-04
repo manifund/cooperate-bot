@@ -9,13 +9,9 @@ type Row = NonNullable<ReturnType<typeof useQuery<typeof api.memos.list>>>[numbe
 export const memoHref = (m: { home: boolean; slug: string }) =>
   m.home ? "/" : `/memos/${m.slug}`;
 
-export const memoLabel = (
-  m: { number?: number; title: string; home: boolean },
-  markHome = false,
-) =>
-  m.number !== undefined
-    ? `${String(m.number).padStart(2, "0")} · ${m.title}${markHome && m.home ? " (home)" : ""}`
-    : m.title;
+// Numbers only order the sidebar; they aren't shown.
+export const memoLabel = (m: { title: string; home: boolean }, markHome = false) =>
+  `${m.title}${markHome && m.home ? " (home)" : ""}`;
 
 const label = "mb-2.5 font-mono text-xs tracking-[0.06em] text-muted uppercase";
 
