@@ -1,0 +1,12 @@
+{
+  "regions": ["pdx1"],
+  "buildCommand": "if [ \"$VERCEL_ENV\" = production ]; then bunx convex dev --once; fi && bun run build",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www.cooperate.bot" }],
+      "destination": "https://cooperate.bot/:path*",
+      "permanent": true
+    }
+  ]
+}

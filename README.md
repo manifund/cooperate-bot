@@ -37,6 +37,10 @@ bun dev                    # http://localhost:3000
 
 Sign in with an `ADMIN_EMAILS` address and RSVP; organizers are accepted automatically. Review other RSVPs at `/admin`.
 
+## Deploy
+
+Vercel project `cooperate-bot` on the Manifund team, linked to this repo; pushes to `main` deploy to production. Like just-write, there's one Convex deployment: production builds run `convex dev --once` (see `vercel.json`) to push `convex/` first. Vercel needs `CONVEX_DEPLOY_KEY` (a dev deploy key from the Convex dashboard), `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL`, and `SITE_URL`. Add the production URL to Convex's `SITE_URL` too (it currently trusts one site URL plus localhost).
+
 ## Map
 
 - `lib/event.ts`: all event copy (date, venue, schedule, format). Edit this to fork the site for another workshop.
