@@ -1,0 +1,198 @@
+import type { JSONContent } from "@tiptap/core";
+import type { Id } from "./_generated/dataModel";
+import { internalMutation, type MutationCtx } from "./_generated/server";
+
+// Run once per deployment: `bunx convex run seed:all`. Safe to re-run; it skips
+// anything that already exists.
+
+const CHANNELS = [
+  {
+    slug: "general",
+    name: "general",
+    description: "Ideas, intros, and anything about cooperation between humans and AIs.",
+  },
+  {
+    slug: "logistics",
+    name: "logistics",
+    description: "Getting to Mox, schedule changes, and day-of questions.",
+  },
+];
+
+const p = (text: string): JSONContent => ({
+  type: "paragraph",
+  content: [{ type: "text", text }],
+});
+const h = (text: string): JSONContent => ({
+  type: "heading",
+  attrs: { level: 2 },
+  content: [{ type: "text", text }],
+});
+const ul = (items: string[]): JSONContent => ({
+  type: "bulletList",
+  content: items.map((t) => ({ type: "listItem", content: [p(t)] })),
+});
+
+type Seed = {
+  title: string;
+  sourceUrl?: string;
+  sourceAuthor?: string;
+  content: JSONContent[];
+};
+
+// Mirrors are short summaries that link to the original; stubs are prompts for a memo
+// someone will write.
+const MEMOS: Seed[] = [
+  {
+    title: "A taxonomy of barriers to trading with early misaligned AIs",
+    sourceAuthor: "Alexa Pan",
+    sourceUrl:
+      "https://www.lesswrong.com/posts/wHc2w6WuHev42d4n8/a-taxonomy-of-barriers-to-trading-with-early-misaligned-ais",
+    content: [
+      p(
+        "Summary for discussion. Read the full post at the link above before the session.",
+      ),
+      h("The barriers"),
+      ul([
+        "Not enough gains from trade: humans may lack the authority or willingness to offer what an AI wants, or the AI's price may be too high. The author thinks this is the least worrying barrier.",
+        "Counterparty risk from the AI's side: can it tell its inputs reflect reality, and will humans pay up? Short, irreversible payouts help.",
+        "Counterparty risk from our side: incoherent or inconsistent AIs may not be able to bind themselves, and compliance can be hard to verify. Underrated for long-horizon deals.",
+      ]),
+      h("Suggested next steps"),
+      ul([
+        "Deal plans that don't depend on government buy-in",
+        "Developer buy-in, honesty policies, and upfront payments",
+        "Study which AI motivations make deals possible, and watch the window in which deals are viable",
+      ]),
+      h("Questions for the room"),
+      ul([
+        "Which barrier is most tractable to work on this year?",
+        "What would a minimal first deal look like?",
+      ]),
+    ],
+  },
+  {
+    title: "Making credible deals with AI",
+    sourceAuthor: "Ram Potham",
+    sourceUrl:
+      "https://www.lesswrong.com/posts/feviT2t3EgzmZZhGb/making-credible-deals-with-ai",
+    content: [
+      p(
+        "Summary for discussion. Read the full post at the link above before the session.",
+      ),
+      p(
+        "The core problem: an AI knows the lab controls its inputs, so why should it believe any offer? The post proposes building a chain of trust from roots the AI can check against its training data.",
+      ),
+      h("Five mechanisms that cross-check each other"),
+      ul([
+        "Signed emails and websites, rooted in DNS",
+        "Trusted execution environments with hardware attestation",
+        "On-chain escrow",
+        "Open-weight models for cross-checking",
+        "Video or physical verification",
+      ]),
+      p(
+        "It also argues that honesty is the lab's best strategy, since successors train on every interaction and a discovered lie lasts.",
+      ),
+      h("Questions for the room"),
+      ul([
+        "Which of these could we stand up for a real deal in the next month?",
+        "Who would hold the escrow?",
+      ]),
+    ],
+  },
+  {
+    title: "What's hard about agentic wallets",
+    content: [
+      p("Stub. Claim this memo by editing it."),
+      ul([
+        "What does it mean for an AI to own and direct money?",
+        "Custody, keys, and who can freeze funds",
+        "x402 and other agent payment rails",
+      ]),
+    ],
+  },
+  {
+    title: "Legal status of ACorps",
+    content: [
+      p("Stub. Claim this memo by editing it."),
+      ul([
+        "Where are Wyoming DAO LLCs and similar vehicles today?",
+        "Can an AI enter an enforceable contract, or be sued?",
+        "Are AI-run corporations good?",
+      ]),
+    ],
+  },
+  {
+    title: "Open questions in making deals with AI",
+    content: [
+      p("Stub. Claim this memo by editing it."),
+      ul([
+        "What do AIs want, and is that a coherent question?",
+        "How do we elicit preferences beyond asking?",
+        "How do we avoid paying AIs to do harm and then report it?",
+      ]),
+    ],
+  },
+  {
+    title: "A public letter in support of AI rights",
+    content: [
+      p("Stub. Draft the letter here; comment inline on wording."),
+    ],
+  },
+];
+
+function plainText(nodes: JSONContent[]): string {
+  const walk = (n: JSONContent): string =>
+    n.text ?? (n.content ?? []).map(walk).join(n.type === "doc" ? "\n" : " ");
+  return nodes.map(walk).join("\n");
+}
+
+async function botProfile(ctx: MutationCtx): Promise<Id<"profiles">> {
+  const email = "bot@cooperate.bot";
+  const existing = await ctx.db
+    .query("profiles")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .unique();
+  if (existing) return existing._id;
+  return await ctx.db.insert("profiles", {
+    email,
+    name: "cooperate.bot",
+    status: "accepted",
+    bot: true,
+  });
+}
+
+export const all = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    for (const [i, c] of CHANNELS.entries()) {
+      const existing = await ctx.db
+        .query("channels")
+        .withIndex("by_slug", (q) => q.eq("slug", c.slug))
+        .unique();
+      if (existing) await ctx.db.patch(existing._id, { ...c, order: i });
+      else await ctx.db.insert("channels", { ...c, order: i });
+    }
+
+    const bot = await botProfile(ctx);
+    const titles = new Set(
+      (await ctx.db.query("memos").collect()).map((m) => m.title),
+    );
+    let added = 0;
+    for (const [i, m] of MEMOS.entries()) {
+      if (titles.has(m.title)) continue;
+      await ctx.db.insert("memos", {
+        title: m.title,
+        authorId: bot,
+        body: JSON.stringify({ type: "doc", content: m.content }),
+        text: plainText(m.content),
+        sourceUrl: m.sourceUrl,
+        sourceAuthor: m.sourceAuthor,
+        updatedAt: Date.now() - i * 60_000, // keep the listing in this order
+        updatedBy: bot,
+      });
+      added++;
+    }
+    return { channels: CHANNELS.length, memosAdded: added };
+  },
+});
