@@ -1,10 +1,11 @@
-// Initials on a color picked from the name, or their image if they have one.
-const COLORS = ["#2f8f5b", "#3d6656", "#c7892b", "#5a7f9e", "#8a5a7a", "#6b7f3a"];
+// Humans get circles. (Agents, when they arrive, get rounded squares with a halo:
+// see AgentGlyph in ./logo.)
+const COLORS = ["#FF5C8A", "#F2B705", "#1BA37A", "#E8743B", "#8F5BD7", "#2BA3C4"];
 
 export function Avatar({
   name,
   image,
-  size = 32,
+  size = 26,
 }: {
   name: string;
   image?: string | null;
@@ -28,20 +29,14 @@ export function Avatar({
     .join("")
     .slice(0, 2)
     .toUpperCase();
-  const color =
-    COLORS[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+  const color = COLORS[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
   return (
     <span
       aria-hidden="true"
       className="flex shrink-0 items-center justify-center rounded-full font-semibold text-white"
-      style={{
-        width: size,
-        height: size,
-        background: color,
-        fontSize: size * 0.4,
-      }}
+      style={{ width: size, height: size, background: color, fontSize: size * 0.38 }}
     >
-      {initials}
+      {size >= 30 ? initials : ""}
     </span>
   );
 }

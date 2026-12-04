@@ -21,15 +21,15 @@ export function Chat({ slug }: { slug: string }) {
 
   return (
     <main className="mx-auto grid h-[calc(100dvh-57px)] max-w-6xl grid-cols-[180px_1fr] md:grid-cols-[220px_1fr]">
-      <aside className="border-r border-mist px-3 py-6">
-        <p className="px-2 text-sm text-canopy-soft">Channels</p>
+      <aside className="border-r border-line px-3 py-6">
+        <p className="px-2 text-sm text-muted">Channels</p>
         <ul className="mt-2 space-y-0.5">
           {channels?.map((c) => (
             <li key={c._id}>
               <Link
                 href={`/chat/${c.slug}`}
                 className={`block rounded-lg px-2 py-1.5 no-underline ${
-                  c.slug === slug ? "bg-canopy text-sky" : "hover:bg-mist"
+                  c.slug === slug ? "bg-ink text-white" : "hover:bg-surface"
                 }`}
               >
                 # {c.name}
@@ -41,20 +41,20 @@ export function Chat({ slug }: { slug: string }) {
 
       <section className="flex min-h-0 flex-col">
         {data === null ? (
-          <p className="p-8 text-canopy-soft">No channel called #{slug}.</p>
+          <p className="p-8 text-muted">No channel called #{slug}.</p>
         ) : (
           <>
-            <header className="border-b border-mist px-6 py-4">
+            <header className="border-b border-line px-6 py-4">
               <h1 className="text-lg font-semibold">
                 # {data?.channel.name ?? slug}
               </h1>
-              <p className="text-sm text-canopy-soft">
+              <p className="text-sm text-muted">
                 {data?.channel.description}
               </p>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
               {data && data.messages.length === 0 && (
-                <p className="text-canopy-soft">
+                <p className="text-muted">
                   Nothing here yet. Say hello.
                 </p>
               )}
@@ -85,7 +85,7 @@ export function Chat({ slug }: { slug: string }) {
                             <span className="font-semibold">
                               {m.author?.name ?? "Someone"}
                             </span>{" "}
-                            <time className="text-xs text-canopy-soft">
+                            <time className="text-xs text-muted">
                               {formatTime(m._creationTime)}
                             </time>
                           </p>
@@ -132,7 +132,7 @@ function Composer({
 
   if (!canPost)
     return (
-      <p className="border-t border-mist px-6 py-4 text-canopy-soft">
+      <p className="border-t border-line px-6 py-4 text-muted">
         {signedIn ? (
           "Chat opens once your RSVP is accepted."
         ) : (
@@ -167,16 +167,16 @@ function Composer({
   }
 
   return (
-    <div className="border-t border-mist px-6 py-4">
+    <div className="border-t border-line px-6 py-4">
       <textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={onKeyDown}
         rows={2}
         placeholder={`Message #${channelName}`}
-        className="w-full resize-none rounded-xl border border-mist bg-paper px-4 py-3 focus:border-leaf focus:outline-none"
+        className="w-full resize-none rounded-xl border border-line bg-white px-4 py-3 focus:border-agent focus:outline-none"
       />
-      {error && <p className="mt-1 text-sm text-warn">{error}</p>}
+      {error && <p className="mt-1 text-sm text-reject">{error}</p>}
     </div>
   );
 }

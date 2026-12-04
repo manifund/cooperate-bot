@@ -41,6 +41,10 @@ Sign in with an `ADMIN_EMAILS` address and RSVP; organizers are accepted automat
 
 Vercel project `cooperate-bot` on the Manifund team, linked to this repo; pushes to `main` deploy to production. Like just-write, there's one Convex deployment: production builds run `convex dev --once` (see `vercel.json`) to push `convex/` first. Vercel needs `CONVEX_DEPLOY_KEY` (a dev deploy key from the Convex dashboard), `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL`, and `SITE_URL`. Auth accepts requests from `localhost:3000` and `cooperate.bot` (`ORIGINS` in `convex/auth.ts`); add hosts there, and add `<host>/api/auth/callback/google` to the Google OAuth client's redirect URIs.
 
+## Design
+
+From the design handoff (mockups E and I): Geist for UI, Literata for memo bodies, Geist Mono for labels. Blue (`agent`) means AI and pink (`human`) means human, everywhere; tokens are in `app/globals.css`. The homepage is Memo 00 (`home: true` in `memos`), rendered by the same `components/memo/memo-view.tsx` as every memo page.
+
 ## Map
 
 - `lib/event.ts`: all event copy (date, venue, schedule, format). Edit this to fork the site for another workshop.
@@ -49,8 +53,9 @@ Vercel project `cooperate-bot` on the Manifund team, linked to this repo; pushes
 - `convex/lib/viewer.ts`: who can do what. Reads are public; every mutation calls `requireParticipant` (accepted, or in `ADMIN_EMAILS`).
 - `components/memo/`: the memo page. The body is a Tiptap doc saved as JSON with a 700ms debounce (last write wins; no live cursors yet). Inline comments are a `comment` mark on the text with an id that `memoComments.anchorId` points at; resolving a thread hides its highlight.
 - `app/chat/`: two-channel chat, publicly readable.
-- `app/llms.txt`: event info plus every memo as plain text.
+- `app/llms.txt`, `/memos/<slug>.md` (rewritten to `app/md/`): everything as Markdown, for LLMs.
+- `/rsvp`: request-an-invite form; `components/rsvp-bar.tsx` is the "You're going" bar.
 
 ## Not built yet
 
-From the spec: unconference calendar (propose/RSVP to sessions tied to memos), 1:1 suggestions, an MCP server, `@claude` in chat and comments (see just-write's `convex/chatTasks.ts`), real-time collaborative editing (Tiptap + Yjs), and the printed memo book.
+From the handoff: the MCP server and agent permissions/approval inbox, "Ask @claude" (just-write's `convex/chatTasks.ts` pattern), suggesting mode and live cursors (needs a collaboration backend: Convex ProseMirror sync or Yjs), the Hallway tab (presence, waves, 1:1 suggestions), per-session RSVPs and the unconference calendar, the dark day-of `/live` view, and the printed memo book. Inline comments on the homepage are organizer-only for now, since anchoring writes into the memo.

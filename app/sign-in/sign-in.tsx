@@ -5,9 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 
-export function SignIn() {
+export function SignIn({ next: forced }: { next?: string } = {}) {
   const params = useSearchParams();
-  const next = safeNext(params.get("next"));
+  const next = forced ?? safeNext(params.get("next"));
   const router = useRouter();
   const { isAuthenticated } = useConvexAuth();
   const [email, setEmail] = useState("");
@@ -31,7 +31,7 @@ export function SignIn() {
 
   if (sent)
     return (
-      <p className="mt-8 rounded-xl bg-leaf-light p-4">
+      <p className="mt-8 rounded-xl bg-agent-tint p-4">
         Check {email} for a sign-in link. It expires in 15 minutes.
       </p>
     );
@@ -42,23 +42,23 @@ export function SignIn() {
         onClick={() =>
           authClient.signIn.social({ provider: "google", callbackURL: next })
         }
-        className="w-full rounded-full border border-canopy px-4 py-2.5 hover:bg-canopy hover:text-sky"
+        className="w-full rounded-lg border-[1.5px] border-ink px-4 py-2.5 font-bold hover:border-agent hover:text-agent"
       >
         Continue with Google
       </button>
       <form onSubmit={sendLink} className="space-y-3">
-        <label className="block">
+        <label className="block font-medium">
           Or get a link by email
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-mist bg-paper px-3 py-2"
+            className="mt-1.5 w-full rounded-lg border-[1.5px] border-ink px-3 py-2.5"
           />
         </label>
-        {error && <p className="text-warn">{error}</p>}
-        <button className="w-full rounded-full bg-canopy px-4 py-2.5 text-sky hover:bg-leaf">
+        {error && <p className="text-reject">{error}</p>}
+        <button className="w-full rounded-lg bg-ink px-4 py-2.5 font-bold text-white hover:bg-agent">
           Email me a link
         </button>
       </form>
