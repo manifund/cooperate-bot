@@ -4,9 +4,12 @@ import { authComponent } from "../auth";
 
 type Ctx = QueryCtx | MutationCtx;
 
+// Organizers. ADMIN_EMAILS in the Convex env can add more, comma-separated.
+const ADMIN_EMAILS = ["akrolsmir@gmail.com"];
+
 export function isAdminEmail(email: string) {
-  return (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
+  const fromEnv = (process.env.ADMIN_EMAILS ?? "").split(",");
+  return [...ADMIN_EMAILS, ...fromEnv]
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean)
     .includes(email.toLowerCase());
