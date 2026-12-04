@@ -52,6 +52,7 @@ export function MemoEditor({
     },
     onUpdate: ({ editor }) => {
       onAnchorsChange(anchorIds(editor));
+      if (!editor.isEditable) return; // read-only viewers never save
       dirty.current = true;
       onStatus("saving");
       if (timer.current) clearTimeout(timer.current);
@@ -86,7 +87,7 @@ export function MemoEditor({
   });
 
   useEffect(() => {
-    editor?.setEditable(editable);
+    editor?.setEditable(editable, false); // false: don't emit an update (which would save)
   }, [editor, editable]);
 
   // Others' edits.

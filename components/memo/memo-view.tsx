@@ -182,7 +182,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
         </aside>
         <article className="min-w-0">
           <p className="mb-4 font-mono text-[13px] text-muted">{event.kicker}</p>
-          <h1 className="mb-7 text-[clamp(52px,6vw,92px)] leading-[0.92] font-black tracking-[-0.045em]">
+          <h1 className="mb-7 text-[clamp(52px,5.4vw,92px)] leading-[0.92] font-black tracking-[-0.045em]">
             {event.headline[0]} <span className="text-agent">{event.headline[1]}</span>.
           </h1>
           {editorEl}
