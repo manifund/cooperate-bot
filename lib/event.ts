@@ -3,9 +3,6 @@
 
 export const event = {
   name: "cooperate.bot",
-  // The homepage headline (Memo 00): plain part, then the part in AI blue.
-  headline: ["Humans and AIs,", "cooperating"],
-  kicker: "You are reading the homepage. It takes comments.",
   tagline:
     "A one-day workshop for humans and AIs on cooperation: deals, trade, rights, and personhood.",
   date: "Dec 11",

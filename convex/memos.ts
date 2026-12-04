@@ -35,6 +35,11 @@ async function uniqueSlug(ctx: QueryCtx, title: string) {
 
 // By slug, or by id for links made before slugs.
 async function findMemo(ctx: QueryCtx, slugOrId: string) {
+  // /memos/home is where organizers edit the homepage memo.
+  if (slugOrId === "home") {
+    const home = (await ctx.db.query("memos").collect()).find((m) => m.home);
+    if (home) return home;
+  }
   const bySlug = await ctx.db
     .query("memos")
     .withIndex("by_slug", (q) => q.eq("slug", slugOrId))

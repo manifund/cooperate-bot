@@ -46,10 +46,10 @@ type Seed = {
 // someone will write.
 const MEMOS: Seed[] = [
   {
-    // Memo 00 is the homepage. Its title is the big headline (lib/event.ts sets the
-    // styling); the body is the pitch, and it takes comments like any memo.
-    title: "cooperate.bot",
-    slug: "cooperate-bot",
+    // The homepage memo (edit it at /memos/home). Its title is the big headline;
+    // the body is the pitch, and it takes comments like any memo.
+    title: "humans 🤝 AIs",
+    slug: "home",
     number: 0,
     home: true,
     content: [
@@ -227,7 +227,8 @@ export const all = internalMutation({
     let updated = 0;
     for (const [i, m] of MEMOS.entries()) {
       const row = existing.find(
-        (e) => e.slug === m.slug || norm(e.title) === norm(m.title),
+        (e) =>
+          e.slug === m.slug || norm(e.title) === norm(m.title) || (!!m.home && !!e.home),
       );
       if (row) {
         if (row.slug !== m.slug || row.number !== m.number || !!row.home !== !!m.home) {

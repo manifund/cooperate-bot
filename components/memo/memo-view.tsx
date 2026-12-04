@@ -181,15 +181,22 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
           </div>
         </aside>
         <article className="min-w-0">
-          <p className="mb-4 font-mono text-[13px] text-muted">{event.kicker}</p>
           <h1 className="mb-7 text-[clamp(52px,5.4vw,92px)] leading-[0.92] font-black tracking-[-0.045em]">
-            {event.headline[0]} <span className="text-agent">{event.headline[1]}</span>.
+            {memo.title}
           </h1>
           {editorEl}
           <div className="mt-8">{reacts}</div>
           <p className="mt-8 text-base text-muted">
             Everything is publicly readable, by people and by LLMs. Accepted attendees can
             comment, react and submit memos.
+            {me?.isAdmin && (
+              <>
+                {" "}
+                <Link href="/memos/home" className="text-ink underline">
+                  Edit this page
+                </Link>
+              </>
+            )}
           </p>
         </article>
         <aside aria-label="Margin comments" className="xl:pt-56">
