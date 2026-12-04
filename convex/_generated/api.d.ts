@@ -25,15 +25,15 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  "auth": typeof auth;
-  "chat": typeof chat;
-  "http": typeof http;
+  auth: typeof auth;
+  chat: typeof chat;
+  http: typeof http;
   "lib/email": typeof lib_email;
   "lib/profiles": typeof lib_profiles;
   "lib/viewer": typeof lib_viewer;
-  "memos": typeof memos;
-  "profiles": typeof profiles;
-  "seed": typeof seed;
+  memos: typeof memos;
+  profiles: typeof profiles;
+  seed: typeof seed;
 }>;
 
 /**

@@ -39,7 +39,7 @@ Sign in with an `ADMIN_EMAILS` address and RSVP; organizers are accepted automat
 
 ## Deploy
 
-Vercel project `cooperate-bot` on the Manifund team, linked to this repo; pushes to `main` deploy to production. Like just-write, there's one Convex deployment: production builds run `convex dev --once` (see `vercel.json`) to push `convex/` first. Vercel needs `CONVEX_DEPLOY_KEY` (a dev deploy key from the Convex dashboard), `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL`, and `SITE_URL`. Add the production URL to Convex's `SITE_URL` too (it currently trusts one site URL plus localhost).
+Vercel project `cooperate-bot` on the Manifund team, linked to this repo; pushes to `main` deploy to production. Like just-write, there's one Convex deployment: production builds run `convex dev --once` (see `vercel.json`) to push `convex/` first. Vercel needs `CONVEX_DEPLOY_KEY` (a dev deploy key from the Convex dashboard), `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL`, and `SITE_URL`. Auth accepts requests from `localhost:3000` and `cooperate.bot` (`ORIGINS` in `convex/auth.ts`); add hosts there, and add `<host>/api/auth/callback/google` to the Google OAuth client's redirect URIs.
 
 ## Map
 

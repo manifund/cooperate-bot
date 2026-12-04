@@ -9,7 +9,10 @@ import { sendEmail } from "./lib/email";
 
 export const authComponent = createClient<DataModel>(components.betterAuth);
 
-const siteUrl = () => process.env.SITE_URL ?? "http://localhost:3000";
+// One Convex deployment serves local dev and cooperate.bot, so auth links and
+// redirects use whichever of these hosts the request came from.
+const PRODUCTION = "https://cooperate.bot";
+const ORIGINS = ["http://localhost:3000", PRODUCTION];
 
 export const createAuth = (ctx: GenericCtx<DataModel>) => {
   const google =
@@ -24,8 +27,12 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
       : undefined;
 
   return betterAuth({
-    baseURL: siteUrl(),
-    trustedOrigins: [siteUrl(), "http://localhost:3000"],
+    baseURL: {
+      allowedHosts: ORIGINS.map((o) => o.replace(/^https?:\/\//, "")),
+      fallback: process.env.SITE_URL,
+      protocol: "auto",
+    },
+    trustedOrigins: ORIGINS,
     database: authComponent.adapter(ctx),
     account: {
       // Google and a magic link to the same address are one account.
