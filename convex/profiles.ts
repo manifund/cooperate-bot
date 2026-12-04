@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { rsvpStatus } from "./schema";
+import { aiAlong, rsvpStatus } from "./schema";
 import { publicProfile } from "./lib/profiles";
 import { getViewer, profileByEmail, requireAdmin } from "./lib/viewer";
 
@@ -52,7 +52,11 @@ const profileFields = {
 
 // RSVP, or update your RSVP/profile. Organizers are accepted right away.
 export const rsvp = mutation({
-  args: { ...profileFields, note: v.optional(v.string()) },
+  args: {
+    ...profileFields,
+    memoIdea: v.optional(v.string()),
+    aiAlong: v.optional(aiAlong),
+  },
   handler: async (ctx, args) => {
     const viewer = await getViewer(ctx);
     if (!viewer) throw new ConvexError("Sign in first.");
@@ -63,7 +67,8 @@ export const rsvp = mutation({
       affiliation: args.affiliation?.trim() || undefined,
       bio: args.bio?.trim() || undefined,
       url: args.url?.trim() || undefined,
-      note: args.note?.trim() || undefined,
+      memoIdea: args.memoIdea?.trim() || undefined,
+      aiAlong: args.aiAlong,
     };
     if (viewer.profile) {
       await ctx.db.patch(viewer.profile._id, fields);

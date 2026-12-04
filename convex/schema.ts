@@ -8,6 +8,22 @@ export const rsvpStatus = v.union(
   v.literal("declined"),
 );
 
+export const aiAlong = v.union(
+  v.literal("no"),
+  v.literal("claude"),
+  v.literal("chatgpt"),
+  v.literal("other"),
+);
+
+// Named reacts, used on memos and comments.
+export const REACT_KINDS = ["agree", "crux", "citation", "trade"] as const;
+export const reactKind = v.union(
+  v.literal("agree"),
+  v.literal("crux"),
+  v.literal("citation"),
+  v.literal("trade"),
+);
+
 export default defineSchema({
   // One row per person who has RSVP'd (or been added by an organizer), keyed by email.
   profiles: defineTable({
@@ -18,6 +34,8 @@ export default defineSchema({
     url: v.optional(v.string()),
     image: v.optional(v.string()),
     note: v.optional(v.string()), // RSVP note to organizers; not public
+    memoIdea: v.optional(v.string()), // "What would you write a memo about?"; organizers only
+    aiAlong: v.optional(aiAlong), // "Bringing an AI along?"
     status: rsvpStatus,
     bot: v.optional(v.boolean()), // the cooperate.bot system account (seeded memos)
   })
@@ -25,8 +43,13 @@ export default defineSchema({
     .index("by_status", ["status"]),
 
   // A memo is a Tiptap document anyone accepted can edit, like a shared doc.
+  // The homepage is itself a memo (home: true, number 0).
   memos: defineTable({
     title: v.string(),
+    slug: v.optional(v.string()),
+    number: v.optional(v.number()), // 0, 1, 2… in the sidebar; mirrors have none
+    status: v.optional(v.union(v.literal("draft"), v.literal("published"))), // unset = published
+    home: v.optional(v.boolean()),
     authorId: v.id("profiles"),
     body: v.string(), // Tiptap JSON
     text: v.string(), // plain text, for previews and LLMs
@@ -35,7 +58,9 @@ export default defineSchema({
     sourceAuthor: v.optional(v.string()),
     updatedAt: v.number(),
     updatedBy: v.id("profiles"),
-  }).index("by_updated", ["updatedAt"]),
+  })
+    .index("by_updated", ["updatedAt"])
+    .index("by_slug", ["slug"]),
 
   // Inline comments carry anchorId (the id on the highlighted span in the memo);
   // comments at the bottom of the memo don't. Replies set parentId.
@@ -56,7 +81,7 @@ export default defineSchema({
     memoId: v.id("memos"),
     commentId: v.optional(v.id("memoComments")),
     profileId: v.id("profiles"),
-    emoji: v.string(),
+    emoji: v.string(), // a react kind (REACT_KINDS); the column name predates named reacts
   })
     .index("by_memo", ["memoId"])
     .index("by_target_profile_emoji", [

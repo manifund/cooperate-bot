@@ -3,56 +3,32 @@
 
 export const event = {
   name: "cooperate.bot",
+  // The homepage headline (Memo 00): plain part, then the part in AI blue.
+  headline: ["Humans and AIs,", "cooperating"],
+  kicker: "You are reading the homepage. It takes comments.",
   tagline:
     "A one-day workshop for humans and AIs on cooperation: deals, trade, rights, and personhood.",
-  date: "December 11",
+  date: "Dec 11",
+  dateLong: "Friday, December 11, 2026",
   time: "2–8pm",
+  // For "Add to calendar" (UTC, Pacific is UTC-8 in December).
+  startsAt: "20261211T220000Z",
+  endsAt: "20261212T040000Z",
   venue: "Mox",
-  city: "San Francisco",
-  venueUrl: "https://moxsf.com",
-  size: "25–50 people, invite only",
+  address: "1680 Mission St, SF",
+  size: "25–50 people, invite-only",
   organizer: { name: "Manifund", url: "https://manifund.org" },
+  repoUrl: "https://github.com/manifund/cooperate-bot",
 
-  about: [
-    "Humans align with other humans, and with companies and nations, largely through rights and trade. As AI systems get capable and consistent enough to keep long-term agreements, it's worth asking whether the same tools can work between humans and AIs.",
-    "cooperate.bot brings together people working on deals with AI, AI property and contract rights, agentic payments, and legal vehicles for AI-run organizations, to compare notes and decide what to build next.",
+  // Draft program. Sessions point at memos by slug; "open" slots invite proposals.
+  sessions: [
+    { time: "2:30", room: "Room A", memo: "agentic-wallets" },
+    { time: "2:30", room: "Room B", memo: "legal-status-of-acorps" },
+    { time: "3:00", room: "Room A", memo: "open-questions-in-deals-with-ai" },
   ],
-
-  // How a session runs.
-  format: [
-    {
-      title: "Read",
-      body: "Each 30-minute session starts with 10–15 minutes of silent reading of one public memo, here on the site.",
-    },
-    {
-      title: "Comment",
-      body: "While you read, comment inline and react. The author sees the room's questions as they come in.",
-    },
-    {
-      title: "Discuss",
-      body: "The rest of the session is conversation, starting from the comments with the most heat.",
-    },
-  ],
-
-  topics: [
-    "What's hard about agentic wallets",
-    "Legal status of ACorps",
-    "A public letter in support of AI rights",
-    "Open questions in making deals with AI",
-    "Funding and fieldbuilding",
-  ],
-
-  why: [
-    "Rights and deals are how we already align people with corporations and nations.",
-    "Models are now close to smart and self-consistent enough to keep long-term agreements.",
-    "Rights and deals might scale to superintelligence better than prosaic alignment techniques.",
-    "They may be more tractable than questions about welfare and consciousness, and they'd help the AIs too.",
-  ],
-
-  // Draft; sessions will be filled in from accepted memos.
   schedule: [
     { time: "2:00", title: "Arrive, coffee, introductions" },
-    { time: "2:30", title: "Memo sessions, round 1", note: "Two tracks, 30 minutes each" },
+    { time: "2:30", title: "Memo sessions, round 1", note: "Two rooms, 30 minutes each" },
     { time: "4:00", title: "Break" },
     { time: "4:15", title: "Memo sessions, round 2" },
     { time: "5:45", title: "Dinner" },
@@ -61,3 +37,14 @@ export const event = {
     { time: "8:00", title: "End" },
   ],
 } as const;
+
+export function calendarUrl() {
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: event.name,
+    dates: `${event.startsAt}/${event.endsAt}`,
+    location: `${event.venue}, ${event.address}`,
+    details: `${event.tagline} https://cooperate.bot`,
+  });
+  return `https://calendar.google.com/calendar/render?${params}`;
+}

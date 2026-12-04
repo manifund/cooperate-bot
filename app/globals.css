@@ -1,103 +1,76 @@
 @import "tailwindcss";
 
+/* Design tokens from the handoff. Blue means AI, pink means human: keep that strict. */
 @theme {
-  --color-canopy: #0f3d2e;
-  --color-canopy-soft: #3d6656;
-  --color-leaf: #2f8f5b;
-  --color-leaf-light: #cfe8d8;
-  --color-sun: #f2c14e;
-  --color-sun-light: #fbe9b7;
-  --color-sky: #e8f1ec;
-  --color-mist: #d3e2d9;
-  --color-paper: #ffffff;
-  --color-warn: #a6402c;
+  --color-bg: #ffffff;
+  --color-surface: #f1f1ee;
+  --color-surface-2: #f6f6f3;
+  --color-line: #e4e4e0;
+  --color-ink: #111111;
+  --color-muted: #5f5f5a;
+  --color-agent: #2f4bff;
+  --color-agent-text: #1f35d6;
+  --color-agent-tint: #eef0ff;
+  --color-agent-tint-2: #dce1ff;
+  --color-human: #ff5c8a;
+  --color-human-tint: #fff0f4;
+  --color-human-tint-2: #ffd1de;
+  --color-accept: #0b6e4f;
+  --color-accept-tint: #e3f4ec;
+  --color-reject: #b42318;
+  --color-reject-tint: #fdecea;
 
-  --font-display: var(--font-bricolage), system-ui, sans-serif;
-  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-serif: var(--font-literata), Georgia, serif;
 }
 
 @layer base {
   body {
-    background: var(--color-sky);
-    color: var(--color-canopy);
-    font-family: var(--font-display);
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
   }
   a {
+    color: inherit;
     text-underline-offset: 0.18em;
-    text-decoration-thickness: 1px;
+  }
+  a:hover {
+    color: var(--color-agent);
   }
   :focus-visible {
-    outline: 2px solid var(--color-leaf);
+    outline: 2px solid var(--color-agent);
     outline-offset: 2px;
   }
-  ::selection {
-    background: var(--color-sun-light);
-  }
 }
 
-/* The one orchestrated moment: the cooperate/cooperate cell lights up on load. */
-@keyframes sunrise {
-  from {
-    background-color: var(--color-paper);
-    box-shadow: 0 0 0 0 rgb(242 193 78 / 0);
-  }
-  to {
-    background-color: var(--color-sun-light);
-    box-shadow: 0 0 0 6px rgb(242 193 78 / 0.35);
-  }
-}
-.cc-cell {
-  animation: sunrise 1.4s 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-@keyframes halo {
-  from {
-    transform: translateY(6px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-.halo-rise {
-  animation: halo 0.9s 1.2s ease-out both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cc-cell,
-  .halo-rise {
-    animation: none;
-  }
-  .cc-cell {
-    background-color: var(--color-sun-light);
-  }
-}
-
-/* Memo documents */
+/* Memo body */
 .memo-prose {
   font-family: var(--font-serif);
-  font-size: 1.1875rem;
+  font-size: 1.25rem;
   line-height: 1.65;
-  color: var(--color-canopy);
 }
-.memo-prose > * + * {
-  margin-top: 0.85em;
+.memo-prose > * + *,
+.memo-prose .ProseMirror > * + * {
+  margin-top: 0.9em;
 }
 .memo-prose h1,
 .memo-prose h2,
 .memo-prose h3 {
-  font-family: var(--font-display);
-  font-weight: 650;
+  font-family: var(--font-sans);
+  font-weight: 700;
   line-height: 1.2;
-  margin-top: 1.6em;
+  letter-spacing: -0.015em;
+  margin-top: 1.5em;
 }
 .memo-prose h1 {
-  font-size: 1.6rem;
+  font-size: 1.75rem;
 }
 .memo-prose h2 {
-  font-size: 1.3rem;
+  font-size: 1.5rem;
 }
 .memo-prose h3 {
-  font-size: 1.1rem;
+  font-size: 1.2rem;
 }
 .memo-prose ul {
   list-style: disc;
@@ -114,44 +87,32 @@
   margin: 0;
 }
 .memo-prose blockquote {
-  border-left: 3px solid var(--color-mist);
+  border-left: 3px solid var(--color-line);
   padding-left: 1em;
-  color: var(--color-canopy-soft);
+  color: var(--color-muted);
 }
 .memo-prose a {
-  color: var(--color-leaf);
+  color: var(--color-agent-text);
   text-decoration: underline;
 }
 .memo-prose code {
+  font-family: var(--font-mono);
   font-size: 0.85em;
-  background: var(--color-sky);
+  background: var(--color-surface);
   padding: 0.1em 0.3em;
   border-radius: 4px;
-}
-.memo-prose pre {
-  background: var(--color-canopy);
-  color: var(--color-sky);
-  padding: 1em;
-  border-radius: 8px;
-  font-size: 0.85em;
-  overflow-x: auto;
-}
-.memo-prose hr {
-  border-color: var(--color-mist);
 }
 .memo-prose .ProseMirror {
   outline: none;
 }
 .memo-prose p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
-  color: #8aa598;
+  color: #a3a39c;
   float: left;
   height: 0;
   pointer-events: none;
 }
-/* Inline comment anchors: highlighted only while their thread is open
-   (the memo page adds per-thread rules). */
+/* Inline comment anchors: the memo page adds a pink highlight rule per open thread. */
 .comment-anchor {
-  border-radius: 2px;
   transition: background-color 0.15s;
 }

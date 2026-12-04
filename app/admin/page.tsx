@@ -22,13 +22,13 @@ export default function Admin() {
   );
   return (
     <main className="mx-auto max-w-4xl px-5 py-12">
-      <h1 className="text-3xl font-semibold tracking-tight">RSVPs</h1>
-      <p className="mt-2 text-canopy-soft">
+      <h1 className="text-5xl font-black tracking-[-0.04em]">RSVPs</h1>
+      <p className="mt-2 text-muted">
         {rows.filter((r) => r.status === "accepted").length} accepted,{" "}
         {rows.filter((r) => r.status === "requested").length} waiting.
       </p>
       <Invite />
-      <ul className="mt-8 divide-y divide-mist border-y border-mist">
+      <ul className="mt-8 divide-y divide-line border-y border-line">
         {sorted.map((r) => (
           <Row key={r._id} r={r} setStatus={setStatus} />
         ))}
@@ -49,12 +49,18 @@ function Row({
       <div className="min-w-0 flex-1">
         <p className="font-semibold">
           {r.name}{" "}
-          <span className="font-normal text-canopy-soft">{r.email}</span>
+          <span className="font-normal text-muted">{r.email}</span>
         </p>
-        {r.affiliation && <p className="text-canopy-soft">{r.affiliation}</p>}
+        {r.affiliation && <p className="text-muted">{r.affiliation}</p>}
         {r.bio && <p className="mt-1 font-serif">{r.bio}</p>}
+        {r.aiAlong && r.aiAlong !== "no" && (
+          <p className="mt-1 text-sm text-agent-text">Bringing an AI: {r.aiAlong}</p>
+        )}
+        {r.memoIdea && (
+          <p className="mt-1 rounded-lg bg-surface px-3 py-2 text-sm">Memo idea: {r.memoIdea}</p>
+        )}
         {r.note && (
-          <p className="mt-1 rounded-lg bg-sun-light px-3 py-2 text-sm">
+          <p className="mt-1 rounded-lg bg-human-tint px-3 py-2 text-sm">
             {r.note}
           </p>
         )}
@@ -66,8 +72,8 @@ function Row({
             onClick={() => setStatus({ id: r._id, status: s })}
             className={`rounded-full px-3 py-1 text-sm ${
               r.status === s
-                ? "bg-canopy text-sky"
-                : "border border-mist hover:bg-mist"
+                ? "bg-ink text-white"
+                : "border border-line hover:bg-surface"
             }`}
           >
             {s === "accepted" ? "Accept" : s === "declined" ? "Decline" : "Waiting"}
@@ -95,7 +101,7 @@ function Invite() {
         placeholder="Name"
         value={name}
         onChange={(e) => setName(e.target.value)}
-        className="rounded-lg border border-mist bg-paper px-3 py-1.5"
+        className="rounded-lg border border-line bg-white px-3 py-1.5"
       />
       <input
         required
@@ -103,9 +109,9 @@ function Invite() {
         placeholder="Email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        className="rounded-lg border border-mist bg-paper px-3 py-1.5"
+        className="rounded-lg border border-line bg-white px-3 py-1.5"
       />
-      <button className="rounded-full bg-canopy px-4 py-1.5 text-sky">
+      <button className="rounded-full bg-ink px-4 py-1.5 text-white">
         Add as accepted
       </button>
     </form>
