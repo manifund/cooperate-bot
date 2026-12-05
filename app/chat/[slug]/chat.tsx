@@ -1052,8 +1052,7 @@ function Composer({
       ) : (
         <p className="text-muted mt-1.5 hidden px-1 text-xs sm:block">
           Mention <span className="text-agent-text font-mono">@bot</span> to ask a question or
-          request a change to this site. Type @ or # to mention someone or a channel. Type - or 1.
-          for a list, or paste a link over selected text. Shift+Enter for a new line.
+          request a change to this site.
         </p>
       )}
     </div>
