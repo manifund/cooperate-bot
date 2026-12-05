@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Literata } from "next/font/google";
+import { Chakra_Petch, Geist, Geist_Mono, Literata } from "next/font/google";
 import type { ReactNode } from "react";
 import { ChatDock } from "@/components/chat-dock";
 import { CommandPalette } from "@/components/command-palette";
@@ -11,6 +11,12 @@ import "./globals.css";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// @bot's voice: a subtly robotic face for everything the site's bot says.
+const chakraPetch = Chakra_Petch({
+  variable: "--font-chakra-petch",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+});
 const literata = Literata({
   variable: "--font-literata",
   subsets: ["latin"],
@@ -28,7 +34,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${geist.variable} ${geistMono.variable} ${literata.variable} antialiased`}
+      className={`${geist.variable} ${geistMono.variable} ${literata.variable} ${chakraPetch.variable} antialiased`}
     >
       <body className="min-h-dvh">
         <Providers>

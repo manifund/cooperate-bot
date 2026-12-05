@@ -33,23 +33,20 @@ export function BotCard({ card, isAdmin }: { card: ImprovementCard; isAdmin: boo
   // A plain answer reads like a chat message.
   if (card.status === "answered" && card.files.length === 0)
     return (
-      <div>
-        <p className="font-serif text-[1.05rem] leading-snug break-words whitespace-pre-wrap">
+      <div className="font-bot">
+        <p className="text-[1.05rem] leading-snug break-words whitespace-pre-wrap">
           <Linkify text={card.summary ?? ""} />
         </p>
-        <Link
-          href={`/improvements/${card.number}`}
-          className="text-muted font-mono text-xs no-underline"
-        >
+        <Link href={`/improvements/${card.number}`} className="text-muted text-xs no-underline">
           run #{card.number}
         </Link>
       </div>
     );
   const steps = live ? card.steps.slice(-8) : card.steps;
   return (
-    <div className="border-line bg-surface-2 mt-1 max-w-xl rounded-xl border px-4 py-3 text-[15px]">
+    <div className="font-bot border-line bg-surface-2 mt-1 max-w-xl rounded-xl border px-4 py-3 text-[15px]">
       <p className="flex flex-wrap items-center gap-x-2 text-sm">
-        <Link href={`/improvements/${card.number}`} className="font-mono no-underline">
+        <Link href={`/improvements/${card.number}`} className="no-underline">
           #{card.number}
         </Link>
         <span
@@ -83,7 +80,7 @@ export function BotCard({ card, isAdmin }: { card: ImprovementCard; isAdmin: boo
         </details>
       )}
       {card.summary && (
-        <p className="mt-2 font-serif text-[1.05rem] leading-snug whitespace-pre-wrap">
+        <p className="mt-2 text-[1.05rem] leading-snug whitespace-pre-wrap">
           <Linkify text={card.summary} />
         </p>
       )}
