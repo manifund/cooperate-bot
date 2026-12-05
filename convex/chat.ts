@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { insertMessage } from "./lib/bot";
 import { BOT_NAME, mentionsBot } from "./lib/improve";
 import { loadProfiles } from "./lib/profiles";
@@ -82,39 +82,62 @@ export const send = mutation({
     parentId: v.optional(v.id("messages")),
     images: v.optional(v.array(v.id("_storage"))),
   },
-  handler: async (ctx, { channelId, body, parentId, images }) => {
+  handler: async (ctx, args) => {
     const me = await requireParticipant(ctx);
-    const text = body.trim();
-    if (!text && !images?.length) return null;
-    if (text.length > 8000) throw new ConvexError("That message is too long.");
-    if (images && images.length > 10) throw new ConvexError("Attach up to 10 images at a time.");
-    if (images?.length) await requireOwnUploads(ctx, me._id, images);
-    if (parentId) {
-      const parent = await ctx.db.get(parentId);
-      if (!parent || parent.channelId !== channelId || parent.parentId)
-        throw new ConvexError("That thread is gone.");
-    }
-    const messageId = await insertMessage(ctx, {
-      channelId,
-      authorId: me._id,
-      body: text,
-      parentId,
-      ...(images?.length ? { images } : {}),
-    });
-    if (mentionsBot(text)) {
-      const viewer = await getViewer(ctx);
-      await startFromMessage(ctx, {
-        profile: me,
-        isAdmin: !!viewer?.isAdmin,
-        channelId,
-        messageId,
-        parentId,
-        text,
-      });
-    }
-    return messageId;
+    const viewer = await getViewer(ctx);
+    return await sendMessage(ctx, me, !!viewer?.isAdmin, args);
   },
 });
+
+// Posts as `me`, from the chat box or from an agent over MCP (convex/agentTools.ts, which
+// sets agentName). The caller checks that `me` can take part.
+export async function sendMessage(
+  ctx: MutationCtx,
+  me: Doc<"profiles">,
+  isAdmin: boolean,
+  {
+    channelId,
+    body,
+    parentId,
+    images,
+  }: {
+    channelId: Id<"channels">;
+    body: string;
+    parentId?: Id<"messages">;
+    images?: Id<"_storage">[];
+  },
+  agentName?: string,
+) {
+  const text = body.trim();
+  if (!text && !images?.length) return null;
+  if (text.length > 8000) throw new ConvexError("That message is too long.");
+  if (images && images.length > 10) throw new ConvexError("Attach up to 10 images at a time.");
+  if (images?.length) await requireOwnUploads(ctx, me._id, images);
+  if (parentId) {
+    const parent = await ctx.db.get(parentId);
+    if (!parent || parent.channelId !== channelId || parent.parentId)
+      throw new ConvexError("That thread is gone.");
+  }
+  const messageId = await insertMessage(ctx, {
+    channelId,
+    authorId: me._id,
+    body: text,
+    parentId,
+    ...(images?.length ? { images } : {}),
+    ...(agentName ? { agentName } : {}),
+  });
+  // The bot doesn't answer itself.
+  if (mentionsBot(text) && !me.bot)
+    await startFromMessage(ctx, {
+      profile: me,
+      isAdmin,
+      channelId,
+      messageId,
+      parentId,
+      text,
+    });
+  return messageId;
+}
 
 export const remove = mutation({
   args: { id: v.id("messages") },

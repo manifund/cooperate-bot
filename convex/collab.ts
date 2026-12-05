@@ -3,12 +3,17 @@
 // instead of overwriting each other. The sync doc's id is the memo's id. Its snapshots are
 // copied back into memos.body/text, which previews, /md and llms.txt read.
 import { ProsemirrorSync } from "@convex-dev/prosemirror-sync";
-import type { JSONContent } from "@tiptap/core";
+import { getSchema, type JSONContent } from "@tiptap/core";
+import Image from "@tiptap/extension-image";
+import { Node } from "@tiptap/pm/model";
+import { Transform } from "@tiptap/pm/transform";
+import StarterKit from "@tiptap/starter-kit";
 import { ConvexError } from "convex/values";
 import { components } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { getViewer, requireParticipant } from "./lib/viewer";
+import { CommentMark } from "../components/memo/comment-mark";
 
 export const memoSync = new ProsemirrorSync<Id<"memos">>(components.prosemirrorSync);
 
@@ -78,4 +83,59 @@ export function docText(doc: JSONContent): string {
 
 export async function deleteSyncDoc(ctx: MutationCtx, memoId: Id<"memos">) {
   await ctx.runMutation(components.prosemirrorSync.lib.deleteDocument, { id: memoId });
+}
+
+// The editor's schema (components/memo/editor.tsx), for edits made on the server.
+const schema = getSchema([StarterKit, Image, CommentMark]);
+
+// Server-side edits (agents) go in as steps, so they merge with whatever people are typing
+// and reach open editors. Then the stored copy is refreshed, since no client snapshots it.
+async function transformMemo(ctx: MutationCtx, memoId: Id<"memos">, fn: (doc: Node) => Transform) {
+  const memo = await ctx.db.get(memoId);
+  if (!memo) throw new ConvexError("Memo not found.");
+  await ensureSyncDoc(ctx, memoId, memo.body);
+  await memoSync.transform(ctx, memoId, schema, fn);
+  const { doc } = await memoSync.getDoc(ctx, memoId, schema);
+  const json = doc.toJSON() as JSONContent;
+  return { body: JSON.stringify(json), text: docText(json) };
+}
+
+// Replaces the whole body. Inline comment highlights in it are lost.
+export async function replaceMemoBody(ctx: MutationCtx, memoId: Id<"memos">, next: JSONContent) {
+  const content = Node.fromJSON(schema, next).content;
+  return await transformMemo(ctx, memoId, (doc) =>
+    new Transform(doc).replaceWith(0, doc.content.size, content),
+  );
+}
+
+// Replaces one exact run of text (within a paragraph, heading or list item), keeping the
+// formatting and comment highlights around it.
+export async function replaceMemoText(
+  ctx: MutationCtx,
+  memoId: Id<"memos">,
+  find: string,
+  replace: string,
+) {
+  if (!find) throw new ConvexError("Give the text to find.");
+  return await transformMemo(ctx, memoId, (doc) => {
+    const hits: number[] = [];
+    doc.descendants((node, pos) => {
+      if (!node.isTextblock) return true;
+      // One character per position: text as is, other inline nodes as a placeholder.
+      const text = node.textBetween(0, node.content.size, undefined, "\ufffc");
+      for (let i = text.indexOf(find); i !== -1; i = text.indexOf(find, i + 1))
+        hits.push(pos + 1 + i);
+      return false;
+    });
+    if (!hits.length)
+      throw new ConvexError("That text isn't in the memo (it must sit within one paragraph).");
+    if (hits.length > 1)
+      throw new ConvexError(`That text appears ${hits.length} times. Include more of it.`);
+    const [from, to] = [hits[0], hits[0] + find.length];
+    const tr = new Transform(doc);
+    if (!replace) return tr.delete(from, to);
+    const $from = doc.resolve(from);
+    const marks = $from.marksAcross(doc.resolve(to)) ?? $from.marks(); // keep its formatting
+    return tr.replaceWith(from, to, schema.text(replace, marks));
+  });
 }

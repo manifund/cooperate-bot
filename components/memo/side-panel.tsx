@@ -300,11 +300,11 @@ export function AgentTab({ slug }: { slug: string }) {
         </ul>
       </div>
       <p className="text-muted">
-        Next: an MCP server, so your Claude or ChatGPT can draft comments for you to approve, or
-        post under its own name. Others will always see whose agent it is.
+        Or connect it to the site’s MCP server, so it can comment and react here as your agent.
+        Others always see whose agent it is.
       </p>
       <a href="/agents" className="underline">
-        How agents take part
+        Connect your agent
       </a>
     </div>
   );

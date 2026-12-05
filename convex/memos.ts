@@ -1,12 +1,12 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { deleteSyncDoc, ensureSyncDoc } from "./collab";
 import { loadProfiles } from "./lib/profiles";
 import { getViewer, requireParticipant } from "./lib/viewer";
 import { REACT_KINDS, reactKind } from "./schema";
 
-const EMPTY_DOC = JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] });
+export const EMPTY_DOC = JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] });
 
 const isDraft = (m: Doc<"memos">) => m.status === "draft";
 
@@ -22,7 +22,7 @@ export function slugify(title: string) {
   );
 }
 
-async function uniqueSlug(ctx: QueryCtx, title: string) {
+export async function uniqueSlug(ctx: QueryCtx, title: string) {
   const base = slugify(title);
   for (let i = 1; ; i++) {
     const slug = i === 1 ? base : `${base}-${i}`;
@@ -35,7 +35,7 @@ async function uniqueSlug(ctx: QueryCtx, title: string) {
 }
 
 // By slug, or by id for links made before slugs.
-async function findMemo(ctx: QueryCtx, slugOrId: string) {
+export async function findMemo(ctx: QueryCtx, slugOrId: string) {
   // /memos/home is where organizers edit the homepage memo.
   if (slugOrId === "home") {
     const home = (await ctx.db.query("memos").collect()).find((m) => m.home);
@@ -238,24 +238,42 @@ export const comment = mutation({
   },
   handler: async (ctx, args) => {
     const me = await requireParticipant(ctx);
-    const body = args.body.trim();
-    if (!body) throw new ConvexError("Write something first.");
-    let anchorId = args.anchorId;
-    if (args.parentId) {
-      const parent = await ctx.db.get(args.parentId);
-      if (!parent || parent.memoId !== args.memoId) throw new ConvexError("Comment not found.");
-      anchorId = parent.anchorId; // replies stay in their thread
-    }
-    return await ctx.db.insert("memoComments", {
-      memoId: args.memoId,
-      authorId: me._id,
-      body,
-      anchorId,
-      quote: args.parentId ? undefined : args.quote?.slice(0, 500),
-      parentId: args.parentId,
-    });
+    return await addComment(ctx, me._id, args);
   },
 });
+
+// Also used by agents over MCP (convex/agentTools.ts), which set agentName.
+export async function addComment(
+  ctx: MutationCtx,
+  authorId: Id<"profiles">,
+  args: {
+    memoId: Id<"memos">;
+    body: string;
+    anchorId?: string;
+    quote?: string;
+    parentId?: Id<"memoComments">;
+  },
+  agentName?: string,
+) {
+  const body = args.body.trim();
+  if (!body) throw new ConvexError("Write something first.");
+  if (body.length > 8000) throw new ConvexError("That comment is too long.");
+  let anchorId = args.anchorId;
+  if (args.parentId) {
+    const parent = await ctx.db.get(args.parentId);
+    if (!parent || parent.memoId !== args.memoId) throw new ConvexError("Comment not found.");
+    anchorId = parent.anchorId; // replies stay in their thread
+  }
+  return await ctx.db.insert("memoComments", {
+    memoId: args.memoId,
+    authorId,
+    body,
+    anchorId,
+    quote: args.parentId ? undefined : args.quote?.slice(0, 500),
+    parentId: args.parentId,
+    ...(agentName ? { agentName } : {}),
+  });
+}
 
 export const setResolved = mutation({
   args: { id: v.id("memoComments"), resolved: v.boolean() },

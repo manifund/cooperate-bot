@@ -1,8 +1,9 @@
 // Runs the Claude Agent SDK on the request (Opus via OpenRouter's Anthropic-compatible API).
+import type { McpServerConfig } from "@anthropic-ai/claude-agent-sdk";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { AGENT_MODEL } from "../../convex/lib/improve";
-import { OPENROUTER_API_KEY, ROOT, env } from "./context";
+import { DRY, OPENROUTER_API_KEY, ROOT, RUN_TOKEN, env } from "./context";
 import { RESULT_SCHEMA, RULES, parseFinal, statusLine, type Final } from "./prompt";
 import { describeInput, log, resultText, step } from "./report";
 import { sh } from "./shell";
@@ -20,6 +21,20 @@ function dirtyFiles() {
     .out.split("\n")
     .map((l) => l.slice(3).trim())
     .filter(Boolean);
+}
+
+// The site's own MCP server (convex/mcp.ts): live memos, chat, people, and web search (Claude
+// Code's WebSearch doesn't work through OpenRouter). It signs in with this run's key, which
+// acts as the bot and stops working when the run ends.
+function siteMcp(): Record<string, McpServerConfig> {
+  if (DRY || !env.IMPROVE_URL || !RUN_TOKEN) return {};
+  return {
+    cooperate: {
+      type: "http" as const,
+      url: new URL("/mcp", env.IMPROVE_URL).toString(),
+      headers: { Authorization: `Bearer run.${env.IMPROVEMENT_ID}.${RUN_TOKEN}` },
+    },
+  };
 }
 
 // `outOfTurns`: the agent hit maxTurns before returning its result. Its edits are kept.
@@ -41,6 +56,7 @@ export async function runAgent(input: string, resume?: string) {
       allowDangerouslySkipPermissions: true,
       settingSources: ["project"], // loads CLAUDE.md
       outputFormat: { type: "json_schema", schema: RESULT_SCHEMA },
+      mcpServers: siteMcp(),
       systemPrompt: { type: "preset", preset: "claude_code", append: RULES },
       env: {
         ...env,
