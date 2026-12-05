@@ -56,3 +56,10 @@ export async function requireAdmin(ctx: Ctx) {
   if (!viewer?.isAdmin) throw new ConvexError("Organizers only.");
   return viewer;
 }
+
+// Checks the shared secret that Next.js server code (app/api/improve, lib/improve-finish.ts,
+// app/improvements/actions.ts) passes to server-only functions in convex/server.ts.
+export function checkServerSecret(secret: string) {
+  const expected = process.env.CONVEX_SERVER_SECRET;
+  if (!expected || secret !== expected) throw new ConvexError("Bad server secret.");
+}

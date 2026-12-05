@@ -24,6 +24,27 @@ export const reactKind = v.union(
   v.literal("trade"),
 );
 
+export const improvementStatus = v.union(
+  v.literal("queued"),
+  v.literal("running"),
+  v.literal("answered"),
+  v.literal("pr"),
+  v.literal("merged"),
+  v.literal("closed"),
+  v.literal("failed"),
+  v.literal("superseded"),
+);
+
+export const logKind = v.union(
+  v.literal("step"), // a checklist line
+  v.literal("text"), // the agent's own words
+  v.literal("tool"), // a tool call
+  v.literal("result"), // what a tool call returned
+  v.literal("shell"), // a command the runner ran itself
+  v.literal("info"),
+  v.literal("error"),
+);
+
 export default defineSchema({
   // One row per person who has RSVP'd (or been added by an organizer), keyed by email.
   profiles: defineTable({
@@ -98,10 +119,71 @@ export default defineSchema({
     order: v.number(),
   }).index("by_slug", ["slug"]),
 
+  // Top-level messages have no parentId; replies in a thread point at its first message,
+  // which keeps a count of them.
   messages: defineTable({
     channelId: v.id("channels"),
     authorId: v.id("profiles"),
     body: v.string(), // plain text
     editedAt: v.optional(v.number()),
-  }).index("by_channel", ["channelId"]),
+    parentId: v.optional(v.id("messages")),
+    replyCount: v.optional(v.number()),
+    lastReplyAt: v.optional(v.number()),
+    improvementId: v.optional(v.id("improvements")), // the bot's live card for a run
+  })
+    .index("by_channel", ["channelId"])
+    .index("by_channel_parent", ["channelId", "parentId"])
+    .index("by_parent", ["parentId"]),
+
+  // @bot runs: one row per request. The bot's card in the thread renders from here
+  // (components/bot-card.tsx). See convex/improvements.ts.
+  improvements: defineTable({
+    number: v.number(), // 1, 2, 3…; the branch is bot/<number> unless it continues a PR
+    requesterId: v.id("profiles"),
+    channelId: v.id("channels"),
+    threadId: v.id("messages"), // first message of the thread the run lives in
+    requestMessageId: v.id("messages"),
+    replyMessageId: v.optional(v.id("messages")),
+    request: v.string(),
+    kind: v.optional(v.union(v.literal("answer"), v.literal("code"))), // unset until decided
+    status: improvementStatus,
+    steps: v.array(
+      v.object({
+        label: v.string(),
+        state: v.union(v.literal("active"), v.literal("done"), v.literal("failed")),
+      }),
+    ),
+    branch: v.string(),
+    previousId: v.optional(v.id("improvements")), // the earlier run whose PR this continues
+    waitingOn: v.optional(v.id("improvements")), // sent while this earlier run was going
+    title: v.optional(v.string()),
+    summary: v.optional(v.string()), // what the bot says in chat
+    files: v.optional(v.array(v.string())),
+    checksPassed: v.optional(v.boolean()),
+    touchesConvex: v.optional(v.boolean()),
+    verdict: v.optional(v.string()), // the merge decision and why
+    prNumber: v.optional(v.number()),
+    prUrl: v.optional(v.string()),
+    previewUrl: v.optional(v.string()),
+    sandboxId: v.optional(v.string()),
+    model: v.optional(v.string()),
+    runTokenHash: v.optional(v.string()), // SHA-256 of the sandbox's key; cleared when it ends
+    error: v.optional(v.string()),
+    startedAt: v.optional(v.number()),
+    finishedAt: v.optional(v.number()),
+    decidedBy: v.optional(v.id("profiles")), // organizer who merged or closed it
+  })
+    .index("by_number", ["number"])
+    .index("by_thread", ["threadId"])
+    .index("by_pr", ["prNumber"])
+    .index("by_status", ["status"]),
+
+  // What each run did, step by step, for /improvements/<number>.
+  improvementLogs: defineTable({
+    improvementId: v.id("improvements"),
+    seq: v.number(),
+    at: v.number(),
+    kind: logKind,
+    text: v.string(),
+  }).index("by_improvement", ["improvementId", "seq"]),
 });

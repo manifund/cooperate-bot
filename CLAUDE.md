@@ -16,3 +16,16 @@ There is one Convex deployment, `incredible-skunk-751` (a dev deployment), and i
 
 - Small changes (copy, styling, bug fixes, config): commit and push straight to `main` without asking. Pushing to `main` deploys to cooperate.bot.
 - Big features or risky changes (schema migrations, auth, new pages or flows): open a branch and a PR instead.
+
+## @bot
+
+Mentioning `@bot` in any chat channel asks the site's bot a question or asks it to change the site. It's a trimmed port of just-write's @Claude (`manifund/just-write`, its CLAUDE.md "@Claude improvements").
+
+- `chat.send` → `improvements.startFromMessage` records an `improvements` row and posts the bot's card (a reply with `improvementId`, rendered by `components/bot-card.tsx`) in the message's thread.
+- `improvements.begin` asks Opus (OpenRouter, Convex env `OPENROUTER_API_KEY`) whether it's a question, answered right there, or a change. `!chat` / `!code` / `!new` / `!help` after the mention steer it (`convex/lib/improve.ts#readRequest`).
+- A change goes to `/api/improve` (Convex env `IMPROVE_URL`, guarded by `CONVEX_SERVER_SECRET`), which starts a Vercel Sandbox and runs `scripts/improve-runner.ts` (Agent SDK, Opus via OpenRouter). The runner reports steps to `convex/runner.ts` with a per-run key, then hands its changed files back to the route.
+- `lib/improve-finish.ts` commits them to `bot/<n>` through the GitHub API as the GitHub App (Vercel env `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`), opens a PR, and merges it if `MERGE_POLICY` (`classify`: an Opus review against a checklist) passes. `SENSITIVE_PATHS` always wait for an organizer, who gets Merge/Close on the card.
+- A later `@bot` in the same thread continues the thread's open PR (fresh sandbox on its branch, main merged in), unless it says `!new`. Requests sent while a run is going wait for it.
+- The sandbox never gets GitHub credentials or `CONVEX_SERVER_SECRET`. Keep it that way.
+- Limits: 20 runs per person and 100 site-wide per day; organizers aren't limited. Merges are announced in `#site`; `/improvements` lists every run, and `/improvements/<n>` shows its log. All public, like chat.
+- Chat threads: replies set `messages.parentId`; the thread's first message keeps `replyCount`. `/chat/<channel>/<messageId>` opens a thread.

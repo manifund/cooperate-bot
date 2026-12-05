@@ -41,6 +41,14 @@ Sign in with an `ADMIN_EMAILS` address and RSVP; organizers are accepted automat
 
 Vercel project `cooperate-bot` on the Manifund team, linked to this repo; pushes to `main` deploy to production. Like just-write, there's one Convex deployment: production builds run `convex dev --once` (see `vercel.json`) to push `convex/` first. Vercel needs `CONVEX_DEPLOY_KEY` (a dev deploy key from the Convex dashboard), `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL`, and `SITE_URL`. Auth accepts requests from `localhost:3000` and `cooperate.bot` (`ORIGINS` in `convex/auth.ts`); add hosts there, and add `<host>/api/auth/callback/google` to the Google OAuth client's redirect URIs.
 
+## @bot
+
+See CLAUDE.md. To switch it on:
+
+- Convex env: `OPENROUTER_API_KEY`, `CONVEX_SERVER_SECRET` (any long random string), `IMPROVE_URL=https://cooperate.bot/api/improve`.
+- Vercel env: the same `CONVEX_SERVER_SECRET` and `OPENROUTER_API_KEY`, plus `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` for the GitHub App installed on this repo (Contents and Pull requests: read & write). Vercel Sandbox signs in with the project's OIDC token.
+- `bunx convex run seed:all` adds the `#site` channel.
+
 ## Design
 
 From the design handoff (mockups E and I): Geist for UI, Literata for memo bodies, Geist Mono for labels. Blue (`agent`) means AI and pink (`human`) means human, everywhere; tokens are in `app/globals.css`. The homepage is Memo 00 (`home: true` in `memos`), rendered by the same `components/memo/memo-view.tsx` as every memo page.
