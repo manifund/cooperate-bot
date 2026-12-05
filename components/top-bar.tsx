@@ -64,6 +64,11 @@ export function TopBar() {
               RSVPs
             </Link>
           )}
+          {me?.isAdmin && (
+            <Link href="/crm" className="no-underline">
+              CRM
+            </Link>
+          )}
           {me && (
             <button onClick={() => authClient.signOut()} className="text-muted hover:text-agent">
               Sign out

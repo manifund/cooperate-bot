@@ -1,7 +1,7 @@
 import { ConvexError, v, type Infer } from "convex/values";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
-import { inviteByEmail, profileByEmail, requireAdmin } from "./lib/viewer";
+import { getViewer, inviteByEmail, profileByEmail, requireAdmin } from "./lib/viewer";
 
 // The invite whitelist (schema `invites`). Signing in with an invited email accepts you
 // (profiles.claim); invitees then answer yes / maybe / no on /rsvp (profiles.setAttending).
@@ -126,5 +126,106 @@ export const importMany = internalMutation({
   handler: async (ctx, { rows }) => {
     for (const r of rows) await upsert(ctx, r);
     return rows.length;
+  },
+});
+
+// /crm: every invite and every other non-bot profile, one row each, joined by email.
+export const crm = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await getViewer(ctx);
+    if (!viewer?.isAdmin) return null;
+    const invites = await ctx.db.query("invites").collect();
+    const profiles = (await ctx.db.query("profiles").collect()).filter((p) => !p.bot);
+    const byEmail = new Map(profiles.map((p) => [p.email, p]));
+    const used = new Set<string>();
+    const row = (i: Doc<"invites"> | null, p: Doc<"profiles"> | undefined) => ({
+      key: i?._id ?? p!._id,
+      inviteId: i?._id,
+      profileId: p?._id,
+      email: i?.email ?? p!.email,
+      name: i?.name ?? p!.name,
+      affiliation: i?.affiliation ?? p?.affiliation,
+      relevance: i?.relevance,
+      location: i?.location,
+      notes: i?.notes,
+      public: i?.public ?? false,
+      invitedAt: i?.invitedAt,
+      repingedAt: i?.repingedAt,
+      attending: p
+        ? (p.attending ?? (!p.invited && p.status === "accepted" ? "yes" : undefined))
+        : undefined,
+      status: p?.status,
+      rsvpNote: p?.note,
+      memoIdea: p?.memoIdea,
+      aiAlong: p?.aiAlong,
+      addedAt: Math.min(i?._creationTime ?? Infinity, p?._creationTime ?? Infinity),
+    });
+    const out = invites.map((i) => {
+      const p = byEmail.get(i.email);
+      if (p) used.add(p.email);
+      return row(i, p);
+    });
+    for (const p of profiles) if (!used.has(p.email)) out.push(row(null, p));
+    return out;
+  },
+});
+
+// Inline edits from /crm. Dates are ms; null clears them.
+export const updateCrm = mutation({
+  args: {
+    ids: v.array(v.id("invites")),
+    patch: v.object({
+      name: v.optional(v.string()),
+      affiliation: v.optional(v.string()),
+      relevance: v.optional(v.string()),
+      location: v.optional(v.string()),
+      notes: v.optional(v.string()),
+      public: v.optional(v.boolean()),
+      invitedAt: v.optional(v.union(v.number(), v.null())),
+      repingedAt: v.optional(v.union(v.number(), v.null())),
+    }),
+  },
+  handler: async (ctx, { ids, patch }) => {
+    await requireAdmin(ctx);
+    const out: Partial<Doc<"invites">> = {};
+    for (const [k, val] of Object.entries(patch)) {
+      if (val === undefined) continue;
+      if (k === "name") {
+        if (!(val as string).trim()) throw new ConvexError("Add a name.");
+        out.name = (val as string).trim();
+      } else if (typeof val === "string") {
+        (out as Record<string, unknown>)[k] = val.trim() || undefined;
+      } else {
+        (out as Record<string, unknown>)[k] = val ?? undefined;
+      }
+    }
+    for (const id of ids) await ctx.db.patch(id, out);
+  },
+});
+
+// Record an email blast by address: `bunx convex run invites:markEmailed '{"emails":[…]}'`.
+// The first send sets invitedAt; a later one counts as a re-ping. Addresses in `bounced` get a
+// note instead. Returns emails not on the list.
+export const markEmailed = internalMutation({
+  args: {
+    emails: v.array(v.string()),
+    at: v.optional(v.number()),
+    bounced: v.optional(v.array(v.string())),
+  },
+  handler: async (ctx, { emails, at, bounced = [] }) => {
+    const when = at ?? Date.now();
+    const day = new Date(when).toISOString().slice(0, 10);
+    const missing: string[] = [];
+    for (const e of emails) {
+      const i = await inviteByEmail(ctx, e);
+      if (!i) missing.push(e);
+      else if (bounced.includes(e)) {
+        const note = `Invite email bounced ${day}; find another address.`;
+        await ctx.db.patch(i._id, { notes: i.notes ? `${i.notes}\n${note}` : note });
+      } else if (!i.invitedAt) await ctx.db.patch(i._id, { invitedAt: when });
+      else if (when - i.invitedAt > 60 * 60 * 1000) await ctx.db.patch(i._id, { repingedAt: when });
+    }
+    return missing;
   },
 });
