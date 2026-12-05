@@ -27,6 +27,8 @@ export function ReactChips({
   myProfileId,
   canReact,
   small = false,
+  all = false,
+  onPicked,
 }: {
   memoId: Id<"memos">;
   commentId?: Id<"memoComments">;
@@ -34,14 +36,16 @@ export function ReactChips({
   myProfileId?: Id<"profiles">;
   canReact: boolean;
   small?: boolean;
+  all?: boolean;
+  onPicked?: () => void;
 }) {
   const toggle = useMutation(api.memos.toggleReaction);
-  // On comments, show only reacts someone used, plus the ones you can add.
+  // On comments, show only reacts someone used, unless the picker is open ("all").
   const shown =
-    small && !canReact ? REACTS.filter((r) => reactions.some((x) => x.kind === r.kind)) : REACTS;
+    small && !all ? REACTS.filter((r) => reactions.some((x) => x.kind === r.kind)) : REACTS;
   if (shown.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-2 font-sans">
+    <div className={`flex flex-wrap font-sans ${small ? "gap-1.5" : "gap-2"}`}>
       {shown.map(({ kind, label }) => {
         const who = reactions.filter((r) => r.kind === kind);
         const mine = who.some((r) => r.profileId === myProfileId);
@@ -58,10 +62,19 @@ export function ReactChips({
                   ? undefined
                   : "Accepted attendees can react"
             }
-            onClick={() => toggle({ memoId, commentId, kind: kind as Kind })}
-            className={`border-ink rounded-full border-[1.5px] ${
-              small ? "px-2.5 py-0.5 text-xs" : "px-3.5 py-2 text-sm"
-            } ${mine ? "bg-ink text-white" : "text-ink enabled:hover:border-agent bg-white"} disabled:cursor-default`}
+            onClick={() => {
+              void toggle({ memoId, commentId, kind: kind as Kind });
+              onPicked?.();
+            }}
+            className={`rounded-full ${
+              small
+                ? "border px-2.5 py-0.5 text-xs"
+                : "border-ink border-[1.5px] px-3.5 py-2 text-sm"
+            } ${
+              mine
+                ? "border-ink bg-ink text-white"
+                : `text-ink enabled:hover:border-agent bg-white ${small ? "border-line" : ""}`
+            } disabled:cursor-default`}
           >
             {label}
             {who.length > 0 && <span className="ml-1.5 tabular-nums opacity-70">{who.length}</span>}

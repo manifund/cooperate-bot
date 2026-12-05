@@ -4,7 +4,7 @@ import type { Editor } from "@tiptap/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { EventCard } from "@/components/event-card";
 import { HereNow } from "@/components/here-now";
@@ -118,6 +118,35 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
       ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
+  // Where a margin card wants to sit: level with its highlight, or with the selection
+  // being commented on. Viewport coordinates; the margin converts them.
+  const locate = useCallback(
+    (key: string) => {
+      if (key === "pending") {
+        const view = editorRef.current?.view;
+        if (!pending || !view) return null;
+        try {
+          return view.coordsAtPos(pending.from).top;
+        } catch {
+          return null;
+        }
+      }
+      const el = document.querySelector(`[data-comment-id="${CSS.escape(key)}"]`);
+      return el ? el.getBoundingClientRect().top : null;
+    },
+    [pending],
+  );
+
+  // Clicking anywhere but a card or a highlight puts the active thread down.
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (!t?.closest?.("[data-card], [data-comment-id]")) setActive(null);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
+
   // Pink highlights for open human threads; the active one stronger.
   const highlightCss = openInline
     .map(
@@ -171,9 +200,10 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
     />
   );
 
-  const commentsList = (only?: "inline" | "general") => (
+  const commentsList = (only: "inline" | "general") => (
     <CommentsList
       only={only}
+      locate={only === "inline" ? locate : undefined}
       reacts={variant !== "home"}
       threads={threads}
       repliesTo={repliesTo}
@@ -187,7 +217,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
       onSubmitPending={submitInline}
       onCancelPending={() => setPending(null)}
       onSubmitGeneral={(body) => addComment({ memoId: memo._id, body }).then(() => {})}
-      showFilters={variant === "doc"}
+      showFilters={variant === "doc" && only === "inline"}
       emptyNote={<JoinNote me={me} canEdit={canCommentInline} />}
     />
   );
@@ -228,9 +258,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             {commentsList("general")}
           </section>
         </article>
-        <aside aria-label="Margin comments" className="xl:pt-56">
-          {commentsList("inline")}
-        </aside>
+        <aside aria-label="Margin comments">{commentsList("inline")}</aside>
         <div className="lg:hidden">
           <MemoSidebar variant="home" current={memo.slug} />
         </div>
@@ -269,17 +297,21 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             <Byline memo={memo} />
             <div className="mt-8">{editorEl}</div>
             <div className="mt-10">{reacts}</div>
+            {(canParticipate || threads.some((t) => !t.anchorId)) && (
+              <section aria-label="Comments on the whole memo" className="mt-10">
+                <p className="text-muted mb-3 font-mono text-xs tracking-[0.06em] uppercase">
+                  On the whole memo
+                </p>
+                {commentsList("general")}
+              </section>
+            )}
             <DeleteMemo memo={memo} myProfileId={myProfileId} isAdmin={!!me?.isAdmin} />
           </article>
         </section>
         <aside className="border-line border-t xl:border-t-0 xl:border-l">
-          <SidePanelTabs
-            tab={tab}
-            onTab={setTab}
-            count={threads.filter((t) => !t.resolved).length}
-          />
+          <SidePanelTabs tab={tab} onTab={setTab} count={openInline.length} />
           <div className="p-5">
-            {tab === "comments" ? commentsList() : <AgentTab slug={memo.slug} />}
+            {tab === "comments" ? commentsList("inline") : <AgentTab slug={memo.slug} />}
           </div>
         </aside>
       </div>
