@@ -116,3 +116,11 @@
 .comment-anchor {
   transition: background-color 0.15s;
 }
+
+/* Chat fills the viewport exactly: the page doesn't scroll, its panes do. */
+body:has(.chat-shell) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}

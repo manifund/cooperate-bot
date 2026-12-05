@@ -26,17 +26,18 @@ export function TopBar() {
   }, [needsClaim, claimOrganizer]);
   return (
     <header className="border-line border-b">
-      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
+      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3 sm:px-8 sm:py-3.5">
         <Link
           href="/"
-          className="hover:text-ink flex items-center gap-2.5 text-lg font-bold no-underline"
+          className="hover:text-ink order-1 flex items-center gap-2.5 text-lg font-bold no-underline"
         >
           <Logo />
           cooperate.bot
         </Link>
+        {/* On phones the links get their own scrolling row under the logo and RSVP. */}
         <nav
           aria-label="Primary"
-          className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[15px] font-medium"
+          className="order-3 -mx-5 flex w-[calc(100%+2.5rem)] [scrollbar-width:none] items-center gap-x-5 overflow-x-auto px-5 text-[15px] font-medium whitespace-nowrap sm:order-2 sm:mx-0 sm:ml-auto sm:w-auto sm:flex-wrap sm:px-0"
         >
           {NAV.map((n) => (
             <Link
@@ -61,10 +62,12 @@ export function TopBar() {
               Sign out
             </button>
           )}
+        </nav>
+        <div className="order-2 flex items-center gap-x-5 text-[15px] font-medium whitespace-nowrap sm:order-3">
           {status !== "accepted" && (
             <Link
               href="/rsvp"
-              className="bg-ink hover:bg-agent rounded-lg px-[18px] py-[11px] font-bold text-white no-underline hover:text-white"
+              className="bg-ink hover:bg-agent rounded-lg px-3.5 py-2 font-bold text-white no-underline hover:text-white sm:px-[18px] sm:py-[11px]"
             >
               RSVP
             </Link>
@@ -74,7 +77,7 @@ export function TopBar() {
               Sign in
             </Link>
           )}
-        </nav>
+        </div>
       </div>
     </header>
   );
