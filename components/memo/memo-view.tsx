@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Avatar } from "@/components/avatar";
 import { HereNow } from "@/components/here-now";
 import { api } from "@/convex/_generated/api";
+import { useSeededQuery } from "@/lib/seeded-query";
 import type { Id } from "@/convex/_generated/dataModel";
 import { isSitePage } from "@/lib/memo-path";
 import { slotOf } from "@/lib/schedule";
@@ -24,8 +25,8 @@ type MemoDoc = NonNullable<ReturnType<typeof useQuery<typeof api.memos.get>>>;
 // One memo, as the homepage (Memo 00, "home") or as a working doc ("doc").
 // Both share the reader, inline comments, and reacts.
 export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "doc" }) {
-  const me = useQuery(api.profiles.me);
-  const discussion = useQuery(api.memos.discussion, { memoId: memo._id });
+  const me = useSeededQuery(api.profiles.me);
+  const discussion = useSeededQuery(api.memos.discussion, { memoId: memo._id });
   const addComment = useMutation(api.memos.comment);
 
   const canParticipate = !!me?.canParticipate;
@@ -42,7 +43,8 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
   const [selection, setSelection] = useState<Selection | null>(null);
   const [pending, setPending] = useState<Selection | null>(null);
   const [active, setActive] = useState<string | null>(null);
-  const [anchors, setAnchors] = useState<string[]>([]);
+  // Read off the stored body until the editor reports them, so the server render agrees.
+  const [anchors, setAnchors] = useState<string[]>(() => bodyAnchorIds(memo.body));
   const [tab, setTab] = useState<"comments" | "agent">("comments");
 
   const editable = canEditBody && mode === "editing";
@@ -143,7 +145,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
   const highlightCss = openInline
     .map(
       (c) =>
-        `[data-comment-id="${CSS.escape(c.anchorId!)}"]{background:${
+        `[data-comment-id="${quoted(c.anchorId!)}"]{background:${
           c.anchorId === active ? "#FFB3C8" : "#FFD1DE"
         };border-bottom:2px solid #FF5C8A;cursor:pointer}`,
     )
@@ -228,11 +230,10 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
           <h1 className="mb-7 text-[clamp(52px,5.4vw,92px)] leading-[0.92] font-black tracking-[-0.045em]">
             {memo.title}
           </h1>
-          {(presence.crowd.named.length > 0 || presence.crowd.anonymous > 0) && (
-            <div className="-mt-3 mb-7">
-              <HereNow crowd={presence.crowd} />
-            </div>
-          )}
+          {/* The row is kept even when nobody else is here, so it appearing moves nothing. */}
+          <div className="-mt-3 mb-7 h-6">
+            <HereNow crowd={presence.crowd} />
+          </div>
           {editorEl}
           {me?.isAdmin && (
             <p className="text-muted mt-6 text-base">
@@ -307,6 +308,27 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
     </div>
   );
 }
+
+// Comment anchor ids in the stored body (ProseMirror JSON), in document order.
+function bodyAnchorIds(body: string) {
+  const ids: string[] = [];
+  const walk = (n: {
+    marks?: { type: string; attrs?: { id?: string } }[];
+    content?: unknown[];
+  }) => {
+    for (const m of n.marks ?? [])
+      if (m.type === "comment" && m.attrs?.id && !ids.includes(m.attrs.id)) ids.push(m.attrs.id);
+    for (const c of n.content ?? []) walk(c as typeof n);
+  };
+  try {
+    walk(JSON.parse(body));
+  } catch {}
+  return ids;
+}
+
+// For a quoted attribute selector. Unlike CSS.escape it also runs on the server, so the
+// cached homepage renders its highlights.
+const quoted = (s: string) => s.replace(/["\\]/g, "\\$&");
 
 // Shown at the bottom of every memo, above the comments on the whole memo.
 function PublicNote() {

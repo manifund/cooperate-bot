@@ -21,6 +21,7 @@
     "@tiptap/pm": "^3.33.1",
     "@tiptap/react": "^3.33.1",
     "@tiptap/starter-kit": "^3.33.1",
+    "@tiptap/static-renderer": "^3.33.1",
     "@vercel/sandbox": "^3.9.1",
     "better-auth": "1.6.15",
     "cmdk": "^1.1.1",
