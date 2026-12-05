@@ -1,0 +1,36 @@
+# Serves each branch's latest preview at <branch>.preview.cooperate.bot, so previews
+# don't trip Chrome's lookalike-URL warning the way cooperate-bot-git-*.vercel.app does.
+# Needs the repo secret VERCEL_TOKEN (a Vercel token with access to the Manifund team).
+name: Preview domain
+
+on: status
+
+jobs:
+  alias:
+    if: github.event.context == 'Vercel' && github.event.state == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Alias the preview to <branch>.preview.cooperate.bot
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TARGET_URL: ${{ github.event.target_url }}
+          SHA: ${{ github.event.sha }}
+          TEAM: team_985Dlyr3wUGsLqEsEe42Cy9l
+        run: |
+          set -euo pipefail
+          if [ -z "$VERCEL_TOKEN" ]; then echo "VERCEL_TOKEN isn't set; skipping."; exit 0; fi
+          id="dpl_${TARGET_URL##*/}"
+          deployment=$(curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v13/deployments/$id?teamId=$TEAM")
+          if [ "$(jq -r '.target // "preview"' <<<"$deployment")" = production ]; then exit 0; fi
+          branch=$(jq -r '.meta.githubCommitRef' <<<"$deployment")
+          # A slower build of an older commit mustn't take the alias from a newer one.
+          head=$(gh api "repos/$GITHUB_REPOSITORY/branches/$branch" --jq .commit.sha || true)
+          if [ "$head" != "$SHA" ]; then echo "$branch has moved on from $SHA; skipping."; exit 0; fi
+          # Same rule as previewUrlFor in convex/lib/improve.ts.
+          slug=$(printf '%s' "$branch" | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9]+/-/g' | cut -c1-63 | sed -E 's/^-+|-+$//g')
+          alias="$slug.preview.cooperate.bot"
+          curl -fsS -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"alias\":\"$alias\"}" "https://api.vercel.com/v2/deployments/$id/aliases?teamId=$TEAM" >/dev/null
+          echo "https://$alias → $id" | tee -a "$GITHUB_STEP_SUMMARY"
