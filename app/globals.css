@@ -47,7 +47,7 @@
 /* Memo body */
 .memo-prose {
   font-family: var(--font-serif);
-  font-size: 1.25rem;
+  font-size: 1.0625rem;
   line-height: 1.65;
 }
 .memo-prose > * + *,
@@ -64,13 +64,13 @@
   margin-top: 1.5em;
 }
 .memo-prose h1 {
-  font-size: 1.75rem;
-}
-.memo-prose h2 {
   font-size: 1.5rem;
 }
+.memo-prose h2 {
+  font-size: 1.275rem;
+}
 .memo-prose h3 {
-  font-size: 1.2rem;
+  font-size: 1.0625rem;
 }
 .memo-prose ul {
   list-style: disc;
