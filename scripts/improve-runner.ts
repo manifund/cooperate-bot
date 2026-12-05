@@ -16,6 +16,7 @@
 // Local dry run (no Convex reports, no push):
 //   IMPROVE_DRY_RUN=1 IMPROVE_BRIEF=brief.json bun scripts/improve-runner.ts
 import { runAgent } from "./improve-runner/agent";
+import { installBrowser, startDevServer } from "./improve-runner/browser";
 import { checks } from "./improve-runner/checks";
 import { DRY, RUN_TOKEN, brief, env } from "./improve-runner/context";
 import {
@@ -50,6 +51,10 @@ async function main(): Promise<RunnerResult> {
   await step("Installing dependencies");
   if (!sh("bun install --frozen-lockfile").ok) must("bun install");
   sh("bunx next typegen"); // the typecheck needs Next's generated route types
+  // In the background, for scripts/screenshot.ts: nothing waits on them unless the agent
+  // takes a screenshot.
+  installBrowser();
+  startDevServer();
 
   must(`git checkout -B ${brief.branch}`);
   const base = must("git rev-parse HEAD");

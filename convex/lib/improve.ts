@@ -109,6 +109,41 @@ export const ROUTE_MAX_MS = 5 * 60 * 1000;
 export const SNAPSHOT_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 export const SNAPSHOT_KEEP_MS = 3 * 24 * 60 * 60 * 1000;
 export const SNAPSHOT_LEASE_MS = 10 * 60 * 1000; // one rebuild at a time
+// Headless Chromium, so code runs can screenshot what they build (scripts/screenshot.ts).
+// Installed into the base snapshot (lib/improve-snapshot.ts), and by the runner in the
+// background if the snapshot doesn't have it (scripts/improve-runner/browser.ts). Playwright's
+// install-deps only knows apt; on dnf systems (the sandbox's Amazon Linux) the libraries are
+// listed here. Writes "ok" or "failed" to BROWSER_DONE, which the screenshot script waits for.
+export const BROWSER_DONE = "$HOME/.chromium.done";
+export const BROWSER_LOG = "$HOME/.chromium-install.log";
+const BROWSER_LIBS = [
+  "nss",
+  "nspr",
+  "atk",
+  "at-spi2-atk",
+  "cups-libs",
+  "libdrm",
+  "libxkbcommon",
+  "libXcomposite",
+  "libXdamage",
+  "libXext",
+  "libXfixes",
+  "libXrandr",
+  "libxshmfence",
+  "mesa-libgbm",
+  "pango",
+  "cairo",
+  "alsa-lib",
+  "dejavu-sans-fonts",
+  "dejavu-serif-fonts",
+  "google-noto-emoji-color-fonts",
+].join(" ");
+export const INSTALL_BROWSER = [
+  `rm -f ${BROWSER_DONE}`,
+  `if command -v apt-get >/dev/null; then sudo -E env PATH="$PATH" bunx playwright-core install-deps chromium-headless-shell || true; elif command -v dnf >/dev/null; then sudo dnf install -y -q --skip-broken ${BROWSER_LIBS} || true; fi`,
+  `if bunx playwright-core install chromium-headless-shell; then echo ok > ${BROWSER_DONE}; else echo failed > ${BROWSER_DONE}; fi`,
+].join("; ");
+
 // When improvements.reapStale gives up on a run still queued or running.
 export const STALE_AFTER_MS = RUN_TIMEOUT_MS + ROUTE_MAX_MS + 2 * 60 * 1000;
 

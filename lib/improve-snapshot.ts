@@ -8,7 +8,7 @@
 import { Sandbox } from "@vercel/sandbox";
 import type { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
-import { REPO, SANDBOX_ROOT, SNAPSHOT_KEEP_MS } from "@/convex/lib/improve";
+import { INSTALL_BROWSER, REPO, SANDBOX_ROOT, SNAPSHOT_KEEP_MS } from "@/convex/lib/improve";
 import { serverSecret } from "@/lib/server-secret";
 import { timeLeft, withTimeLimit, type Deadline } from "@/lib/time-limit";
 
@@ -20,10 +20,11 @@ export const INSTALL_BUN =
 
 const CREATE_MS = 120_000;
 const INSTALL_MS = 150_000;
+const BROWSER_MS = 120_000;
 const SNAPSHOT_MS = 90_000;
 const CLEANUP_MS = 15_000;
 // Don't start a rebuild that can't finish before the function is killed.
-const MIN_REBUILD_MS = 150_000;
+const MIN_REBUILD_MS = 180_000;
 
 export async function baseSnapshot(convex: ConvexHttpClient): Promise<BaseSnapshot | null> {
   return await convex.query(api.server.baseSnapshot, { secret: serverSecret() }).catch((err) => {
@@ -89,6 +90,20 @@ export async function refreshSnapshot(convex: ConvexHttpClient, by: Deadline) {
     if (setup.exitCode !== 0)
       throw new Error(`setup failed: ${(await setup.stderr()).slice(-500)}`);
     const commit = (await setup.stdout()).trim().split("\n").pop() ?? "";
+    // Headless Chromium for screenshots. Optional: if it fails or times out, the snapshot is
+    // saved anyway and runs install it in the background themselves.
+    await withTimeLimit(
+      "installing Chromium",
+      BROWSER_MS,
+      (signal) =>
+        box.runCommand({
+          cmd: "bash",
+          args: ["-c", `export PATH="$HOME/.bun/bin:$PATH"; { ${INSTALL_BROWSER}; } >&2`],
+          cwd: SANDBOX_ROOT,
+          signal,
+        }),
+      by,
+    ).catch((err) => console.error("improve: couldn't install Chromium in the snapshot", err));
     // Taking the snapshot stops the sandbox.
     const snapshot = await withTimeLimit(
       "snapshot",
