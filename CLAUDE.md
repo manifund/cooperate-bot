@@ -50,3 +50,9 @@ Memo bodies are edited live with `@convex-dev/prosemirror-sync` (`convex/collab.
 
 - Never patch `memos.body` directly. Server-side edits go through `replaceMemoText` / `replaceMemoBody` (`memoSync.transform`), and new memos need `ensureSyncDoc`.
 - Inline comment anchors are `comment` marks in the doc. Markdown (`lib/markdown.ts`) drops them, so prefer the `edit_memo` tool (find/replace) over `update_memo` (whole rewrite).
+
+## Invites and RSVPs
+
+- `invites` (convex/invites.ts) is the whitelist: signing in with an invited email accepts you (`profiles.claim`, called from the top bar), prefilled from the row. `public` rows are listed by name and relevance under "Invited" on /people until they answer. `notes` are organizers-only. Edit on /admin, bulk-load with `bunx convex run invites:importMany`.
+- `profiles.attending` is the person's yes / maybe / no (`profiles.setAttending`), separate from the organizers' `status`. Invitees are welcomed in #general once they say yes or maybe. Accepted profiles from before invites (no `invited`, no `attending`) count as yes.
+- /rsvp is invite-first: "Invited? Enter your email" greets invitees by name and signs them in; requesting an invite is the secondary path.

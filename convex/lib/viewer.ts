@@ -22,6 +22,13 @@ export async function profileByEmail(ctx: Ctx, email: string) {
     .unique();
 }
 
+export async function inviteByEmail(ctx: Ctx, email: string) {
+  return await ctx.db
+    .query("invites")
+    .withIndex("by_email", (q) => q.eq("email", email.trim().toLowerCase()))
+    .first();
+}
+
 // The signed-in user and their profile, if any. Everything is publicly readable;
 // only accepted attendees (and organizers) can write.
 export async function getViewer(ctx: Ctx) {
@@ -31,10 +38,12 @@ export async function getViewer(ctx: Ctx) {
   const profile = await profileByEmail(ctx, email);
   if (profile?.bot) return null;
   const isAdmin = isAdminEmail(email);
+  const invite = await inviteByEmail(ctx, email);
   return {
     user,
     email,
     profile,
+    invite,
     isAdmin,
     canParticipate: !!profile && (profile.status === "accepted" || isAdmin),
   };
@@ -46,7 +55,7 @@ export async function requireParticipant(ctx: Ctx) {
   if (!viewer) throw new ConvexError("Sign in first.");
   if (!viewer.canParticipate || !viewer.profile)
     throw new ConvexError(
-      "Only accepted attendees can do this. RSVP on the homepage and an organizer will review it.",
+      "Only accepted attendees can do this. RSVP on /rsvp and an organizer will review it.",
     );
   return viewer.profile;
 }
