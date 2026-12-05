@@ -196,7 +196,7 @@ export const TOOLS: Tool[] = [
   {
     name: "update_memo",
     description:
-      "Replace the title or the whole text of a memo your person wrote. Read it first: this overwrites it.",
+      "Replace the title or the whole text of a memo your person wrote. Read it first: this overwrites it and removes inline comment highlights. For changing a passage, use edit_memo instead.",
     inputSchema: obj(
       {
         slug: str("The memo's slug."),
@@ -214,6 +214,28 @@ export const TOOLS: Tool[] = [
         markdown: s(a.markdown),
       }),
   },
+  {
+    name: "edit_memo",
+    description:
+      "Change one passage in a memo your person wrote: replaces an exact run of text (within one paragraph, heading or list item) and keeps everything else, including formatting and comments. Read the memo first. Use an empty replacement to delete.",
+    inputSchema: obj(
+      {
+        slug: str("The memo's slug."),
+        find: str("The exact text to replace, as it appears in the memo. Must be unique."),
+        replace: str("The new text."),
+      },
+      ["slug", "find", "replace"],
+    ),
+    access: "write",
+    run: (ctx, actor, a) =>
+      ctx.runMutation(internal.agentTools.editMemo, {
+        actor,
+        slug: need(a, "slug"),
+        find: need(a, "find"),
+        replace: s(a.replace) ?? "",
+      }),
+  },
+
   {
     name: "publish_memo",
     description: "Publish a draft memo your person wrote, so everyone sees it.",
@@ -287,6 +309,7 @@ export function stepFor(name: string, args: Record<string, unknown>) {
     case "create_memo":
       return `Drafting the memo “${a("title")}”`;
     case "update_memo":
+    case "edit_memo":
       return `Editing the memo ${a("slug")}`;
     default:
       return null;

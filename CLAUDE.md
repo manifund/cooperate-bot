@@ -41,3 +41,10 @@ The site is an MCP server at `https://cooperate.bot/mcp` (next.config.ts rewrite
 - Keys (`cb_…`, table `agentKeys`, only the SHA-256 kept) are made and revoked on `/agents` by accepted attendees (`convex/agents.ts`). A key acts as its person with the same permissions; what it writes is stored under their profile with `agentName` set and shows in blue as "<name>'s <agentName>". Agents can edit or publish only their person's own memos.
 - @bot uses the same tools. Q&A (`improvements.begin`) is a tool loop over OpenRouter chat completions plus `openrouter:web_search`; tool calls show as steps on the card and in the run log. Code runs get the server as the `cooperate` MCP server, signed in with `run.<improvementId>.<runToken>`, which acts as the bot and dies with the run.
 - No OAuth yet, so claude.ai/ChatGPT connectors can read but not write.
+
+## Memo editing
+
+Memo bodies are edited live with `@convex-dev/prosemirror-sync` (`convex/collab.ts`): clients send ProseMirror steps, and simultaneous edits merge. The sync doc (id = memo `_id`) is the source of truth. `memos.body` / `text` are copies of its latest snapshot, for previews, `/md`, llms.txt and @bot.
+
+- Never patch `memos.body` directly. Server-side edits go through `replaceMemoText` / `replaceMemoBody` (`memoSync.transform`), and new memos need `ensureSyncDoc`.
+- Inline comment anchors are `comment` marks in the doc. Markdown (`lib/markdown.ts`) drops them, so prefer the `edit_memo` tool (find/replace) over `update_memo` (whole rewrite).

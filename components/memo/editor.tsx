@@ -4,7 +4,11 @@ import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import type { AnyExtension, Content } from "@tiptap/core";
+import { useTiptapSync } from "@convex-dev/prosemirror-sync/tiptap";
+import { sendableSteps } from "prosemirror-collab";
 import { useEffect, useRef, type RefObject } from "react";
+import { api } from "@/convex/_generated/api";
 import type { Cursor } from "@/lib/presence";
 import { imageFiles, uploadError, useUploadImage } from "@/lib/upload-image";
 import { CommentMark } from "./comment-mark";
@@ -13,27 +17,11 @@ import { PresenceCursors, setRemoteCursors, type RemoteCursor } from "./presence
 export type Selection = { from: number; to: number; quote: string; top: number };
 export type SaveStatus = "saved" | "saving" | "error";
 
-// The memo body. Editors' changes save on a short debounce (last write wins); changes
-// from others load in whenever this person isn't mid-edit. Other people's carets and
-// pointers are drawn in (presence-cursors.ts), and this person's go out through onCursor.
-export function MemoEditor({
-  body,
-  editable,
-  onSave,
-  onReady,
-  onSelect,
-  onAnchorClick,
-  onAnchorsChange,
-  onStatus,
-  onUploadStatus,
-  flushRef,
-  cursors,
-  onCursor,
-  insertImagesRef,
-}: {
+type Props = {
+  memoId: string;
   body: string;
+  canEdit: boolean;
   editable: boolean;
-  onSave: (body: string, text: string) => Promise<void>;
   onReady: (editor: Editor) => void;
   onSelect: (sel: Selection | null) => void;
   onAnchorClick: (id: string) => void;
@@ -44,11 +32,52 @@ export function MemoEditor({
   cursors: RemoteCursor[];
   onCursor: (c: Cursor | undefined) => void;
   insertImagesRef: RefObject<((files: File[]) => void) | null>;
-}) {
+};
+
+// The memo body, edited together live. Each keystroke becomes ProseMirror steps that the
+// sync extension sends to Convex (convex/collab.ts), which orders and rebases them, so
+// simultaneous edits merge instead of overwriting each other. Other people's carets and
+// pointers are drawn in (presence-cursors.ts), and this person's go out through onCursor.
+//
+// Until the memo's sync doc has loaded (or for a memo written before live editing, until an
+// editor opens it and creates one), the stored body shows read-only.
+export function MemoEditor(props: Props) {
+  const { memoId, body, canEdit, onStatus } = props;
+  const sync = useTiptapSync(api.collab, memoId, {
+    onSyncError: (e) => {
+      console.error("Memo sync failed", e);
+      onStatus("error");
+    },
+  });
+  const missing = !sync.isLoading && sync.initialContent === null;
+  const create = sync.create;
+  useEffect(() => {
+    if (missing && canEdit && create) void create(parse(body)).catch(() => {}); // a race with another editor is fine
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missing, canEdit]);
+
+  if (sync.initialContent !== null && sync.extension)
+    return <Body key="live" {...props} content={sync.initialContent} sync={sync.extension} />;
+  return <Body key="static" {...props} editable={false} content={parse(body)} sync={null} />;
+}
+
+function Body({
+  body,
+  content,
+  sync,
+  editable,
+  onReady,
+  onSelect,
+  onAnchorClick,
+  onAnchorsChange,
+  onStatus,
+  onUploadStatus,
+  flushRef,
+  cursors,
+  onCursor,
+  insertImagesRef,
+}: Props & { content: Content; sync: AnyExtension | null }) {
   const wrapper = useRef<HTMLDivElement>(null);
-  const synced = useRef(body); // the last body we know the server has
-  const dirty = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const uploadImage = useUploadImage();
   // Pasted and dropped images; the editor's handlers are set once, so they read this ref.
   const insertImages = useRef<(files: File[], at?: number) => void>(() => {});
@@ -57,13 +86,18 @@ export function MemoEditor({
     immediatelyRender: false,
     editable,
     extensions: [
-      StarterKit.configure({ link: { openOnClick: !editable, autolink: true } }),
+      // No trailing node: it would have every reader append a paragraph as their own edit.
+      StarterKit.configure({
+        link: { openOnClick: !editable, autolink: true },
+        trailingNode: false,
+      }),
       Placeholder.configure({ placeholder: "Start writing your memo…" }),
       CommentMark,
       PresenceCursors,
       Image.configure({ HTMLAttributes: { loading: "lazy" } }),
+      ...(sync ? [sync] : []),
     ],
-    content: parse(body),
+    content,
     editorProps: {
       handlePaste: (view, event) => {
         const files = imageFiles(event.clipboardData);
@@ -85,13 +119,10 @@ export function MemoEditor({
       onReady(editor);
       onAnchorsChange(anchorIds(editor));
     },
-    onUpdate: ({ editor }) => {
-      onAnchorsChange(anchorIds(editor));
-      if (!editor.isEditable) return; // read-only viewers never save
-      dirty.current = true;
-      onStatus("saving");
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(editor), 700);
+    onUpdate: ({ editor }) => onAnchorsChange(anchorIds(editor)),
+    // "Saving…" while this person has steps the server hasn't confirmed yet.
+    onTransaction: ({ editor }) => {
+      if (sync) onStatus(sendableSteps(editor.state) ? "saving" : "saved");
     },
     onSelectionUpdate: ({ editor }) => {
       shareCaret(editor);
@@ -127,22 +158,14 @@ export function MemoEditor({
     if (editor && !editor.isDestroyed) setRemoteCursors(editor.view, cursors);
   }, [editor, cursors]);
 
+  // Resolves once the server has every step this person made (or after a few seconds).
   async function flush(ed: Editor) {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const next = JSON.stringify(ed.getJSON());
-    try {
-      await onSave(next, ed.getText({ blockSeparator: "\n" }));
-      synced.current = next;
-      dirty.current = timer.current !== null; // more typing since?
-      onStatus("saved");
-    } catch {
-      onStatus("error");
-    }
+    for (let i = 0; i < 50 && !ed.isDestroyed && sendableSteps(ed.state); i++)
+      await new Promise((r) => setTimeout(r, 100));
   }
 
-  // Lets the page save right away (before attaching an inline comment), and add images from
-  // the toolbar.
+  // Lets the page wait for the doc to sync (before attaching an inline comment), and add
+  // images from the toolbar.
   useEffect(() => {
     // Uploads each image, then puts it in the memo where it was pasted or dropped (or at the
     // cursor). Uploads run one at a time so several images land in order.
@@ -174,30 +197,15 @@ export function MemoEditor({
   });
 
   useEffect(() => {
-    editor?.setEditable(editable, false); // false: don't emit an update (which would save)
+    editor?.setEditable(editable, false);
   }, [editor, editable]);
 
-  // Others' edits.
+  // The read-only fallback follows the stored body as it changes.
   useEffect(() => {
-    if (!editor || body === synced.current) return;
-    if (dirty.current || editor.isFocused) return;
+    if (sync || !editor || editor.isDestroyed) return;
     editor.commands.setContent(parse(body), { emitUpdate: false });
-    synced.current = body;
     onAnchorsChange(anchorIds(editor));
-  }, [body, editor, onAnchorsChange]);
-
-  // Save on the way out.
-  useEffect(() => {
-    const onLeave = () => {
-      if (editor && dirty.current) void flush(editor);
-    };
-    window.addEventListener("beforeunload", onLeave);
-    return () => {
-      window.removeEventListener("beforeunload", onLeave);
-      onLeave();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor]);
+  }, [sync, body, editor, onAnchorsChange]);
 
   return (
     <div

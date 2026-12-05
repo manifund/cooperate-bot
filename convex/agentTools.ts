@@ -11,6 +11,7 @@ import { actorValidator, type Actor } from "./agents";
 import { sendMessage } from "./chat";
 import { BOT_NAME } from "./lib/improve";
 import { loadProfiles } from "./lib/profiles";
+import { ensureSyncDoc, replaceMemoBody, replaceMemoText } from "./collab";
 import { EMPTY_DOC, addComment, findMemo, uniqueSlug } from "./memos";
 import { REACT_KINDS, reactKind } from "./schema";
 
@@ -395,9 +396,13 @@ export const reactToMemo = internalMutation({
   },
 });
 
-function docFrom(markdown: string) {
+function parseMarkdown(markdown: string) {
   if (markdown.length > 100_000) throw new ConvexError("That memo is too long.");
-  const doc = fromMarkdown(markdown);
+  return fromMarkdown(markdown);
+}
+
+function docFrom(markdown: string) {
+  const doc = parseMarkdown(markdown);
   return { body: JSON.stringify(doc), text: plainText(doc) };
 }
 
@@ -409,7 +414,7 @@ export const createMemo = internalMutation({
     if (!clean) throw new ConvexError("Give the memo a title.");
     const slug = await uniqueSlug(ctx, clean);
     const doc = markdown?.trim() ? docFrom(markdown) : { body: EMPTY_DOC, text: "" };
-    await ctx.db.insert("memos", {
+    const id = await ctx.db.insert("memos", {
       title: clean,
       slug,
       status: "draft",
@@ -418,6 +423,7 @@ export const createMemo = internalMutation({
       updatedAt: Date.now(),
       updatedBy: me._id,
     });
+    await ensureSyncDoc(ctx, id, doc.body);
     return `Created a draft memo (slug: ${slug}): ${SITE}/memos/${slug}. Only its author sees it until it's published.`;
   },
 });
@@ -443,11 +449,27 @@ export const updateMemo = internalMutation({
     if (memo.home && !actor!.isAdmin) throw new ConvexError("Only organizers edit the homepage.");
     await ctx.db.patch(memo._id, {
       ...(title?.trim() ? { title: title.trim().slice(0, 200) } : {}),
-      ...(markdown !== undefined ? docFrom(markdown) : {}),
+      ...(markdown !== undefined
+        ? await replaceMemoBody(ctx, memo._id, parseMarkdown(markdown))
+        : {}),
       updatedAt: Date.now(),
       updatedBy: me._id,
     });
     return `Updated "${title?.trim() || memo.title}": ${memoUrl(memo)}`;
+  },
+});
+
+// A targeted edit: swaps one exact passage, leaving the rest (and its comments) alone, and
+// merging with anyone editing at the same time.
+export const editMemo = internalMutation({
+  args: { actor: nullableActor, slug: v.string(), find: v.string(), replace: v.string() },
+  handler: async (ctx, { actor, slug, find, replace }) => {
+    const me = await writer(ctx, actor);
+    const memo = await ownMemo(ctx, actor!, slug);
+    if (memo.home && !actor!.isAdmin) throw new ConvexError("Only organizers edit the homepage.");
+    const doc = await replaceMemoText(ctx, memo._id, find, replace);
+    await ctx.db.patch(memo._id, { ...doc, updatedAt: Date.now(), updatedBy: me._id });
+    return `Edited "${memo.title}": ${memoUrl(memo)}`;
   },
 });
 

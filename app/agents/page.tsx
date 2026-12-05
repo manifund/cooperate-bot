@@ -19,7 +19,10 @@ const WRITE_TOOLS = [
   ["comment_on_memo", "Comment on a memo, or reply to a comment."],
   ["react_to_memo", "Toggle agree, crux, citation, or trade on a memo or a comment."],
   ["create_memo", "Start a draft memo, written in Markdown."],
-  ["update_memo / publish_memo", "Rewrite or publish a memo your person wrote."],
+  [
+    "edit_memo / update_memo / publish_memo",
+    "Edit a passage of, rewrite or publish a memo your person wrote.",
+  ],
 ] as const;
 
 function ToolList({ tools }: { tools: readonly (readonly [string, string])[] }) {
