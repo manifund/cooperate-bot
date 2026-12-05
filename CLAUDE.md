@@ -2,15 +2,34 @@
 
 # cooperate.bot
 
-## Environments: dev for everything
+## Environments: one shared backend, plus throwaway previews
 
-There is one Convex deployment, `incredible-skunk-751` (a dev deployment), and it serves everything: local dev, Vercel previews, and production at https://cooperate.bot. There is no separate prod deployment, so don't create one or wire up prod/dev splits.
+`incredible-skunk-751` (a dev deployment) is the one shared Convex backend: it serves local dev and production at https://cooperate.bot. Don't create a separate prod deployment or wire up prod/dev splits.
 
 - Local: `bunx convex dev` plus `bun dev` (http://localhost:3000).
-- Vercel production builds run `bunx convex dev --once` with `CONVEX_DEPLOY_KEY` (a `dev:` key) to push functions before `bun run build`. Previews reuse the same deployment and skip the push.
-- Convex env vars (BETTER_AUTH_SECRET, SITE_URL, ADMIN_EMAILS, RESEND__, GOOGLE__, OPENROUTER_API_KEY) live on that one deployment. Set them with `bunx convex env set`.
-- Because local dev shares the live database, running `convex dev` on a branch pushes that branch's schema and data to everyone. Keep schema changes additive (new fields `v.optional`) or merge them quickly, or `main`'s next deploy fails schema validation.
-- Auth accepts both origins listed in `ORIGINS` in `convex/auth.ts`.
+- Vercel builds run `scripts/vercel-build.sh`. Production runs `bunx convex dev --once` with `CONVEX_DEPLOY_KEY` (a `dev:` key) to push functions, then `bun run build`.
+- Previews: when Vercel's Preview `CONVEX_DEPLOY_KEY` is a `preview:` key, each branch gets its own Convex preview deployment (`convex deploy`, named after the branch, seeded with `seed:all` when it's first created, deleted after 5 days of age). Its env comes from the Convex project's default preview env vars. Without a preview key, previews fall back to the shared backend and push nothing.
+- Convex env vars (BETTER_AUTH_SECRET, SITE_URL, ADMIN_EMAILS, RESEND__, GOOGLE__, OPENROUTER_API_KEY) live on the shared deployment. Set them with `bunx convex env set`.
+- Because local dev shares the live database, running `convex dev` on a branch pushes that branch's schema and data to everyone. Keep schema changes additive (new fields `v.optional`) or merge them quickly, or `main`'s next deploy fails schema validation. Test risky backend changes on a preview instead.
+- Auth accepts the origins in `ORIGINS` in `convex/auth.ts`; preview backends also accept `cooperate-bot-*.vercel.app`.
+
+## Testing: previews and /dev/login
+
+Default way to test a branch: push it, wait for its Vercel preview (URL from the Vercel MCP `list_deployments`, or `cooperate-bot-git-<branch>-manifund.vercel.app`), and drive it with Playwright.
+
+- `/dev/login?as=alice` signs in as `alice@dev.cooperate.bot` (created on first use) with an accepted RSVP, then redirects to `next`. Options: `status=accepted|requested|declined|none`, `next=/chat/general`. `as=admin` is an organizer. The page shows `data-dev-login="error"` if something failed.
+- Two people at once: two Playwright browser contexts, each visiting `/dev/login?as=<name>`.
+- It only works on a backend with `DEV_LOGIN=1` that isn't the shared one (`convex/lib/dev.ts`); the page 404s on production and anything built against the shared backend. Never weaken those checks or set `DEV_LOGIN` on `incredible-skunk-751`.
+- Previews are protected by Vercel auth. From a script, use the Vercel MCP `get_access_to_vercel_url` / `web_fetch_vercel_url`, or a protection-bypass header if one is configured.
+- No preview yet, or iterating fast? Run a throwaway local backend in the cloud container (this unsets the shared deployment's env so nothing reaches it):
+  ```sh
+  E="env -u CONVEX_DEPLOY_KEY -u CONVEX_DEPLOYMENT -u NEXT_PUBLIC_CONVEX_URL -u NEXT_PUBLIC_CONVEX_SITE_URL CONVEX_AGENT_MODE=anonymous"
+  $E bunx convex dev            # background; writes .env.local pointing at 127.0.0.1:3210
+  $E bunx convex env set BETTER_AUTH_SECRET "$(openssl rand -hex 32)"
+  $E bunx convex env set DEV_LOGIN 1 && $E bunx convex run seed:all
+  $E bun dev                    # then /dev/login?as=alice on localhost:3000
+  ```
+- Pick the testing level per task: for low-stakes UI, `bun check` plus a look at the preview is often enough.
 
 ## Shipping changes
 

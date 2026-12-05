@@ -5,6 +5,7 @@ import { magicLink } from "better-auth/plugins/magic-link";
 import { components } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
 import authConfig from "./auth.config";
+import { devLoginEnabled, isSharedDeployment } from "./lib/dev";
 import { sendEmail } from "./lib/email";
 
 export const authComponent = createClient<DataModel>(components.betterAuth);
@@ -13,8 +14,12 @@ export const authComponent = createClient<DataModel>(components.betterAuth);
 // redirects use whichever of these hosts the request came from.
 const PRODUCTION = "https://cooperate.bot";
 const ORIGINS = ["http://localhost:3000", PRODUCTION];
+// Vercel previews get their own backend (see CLAUDE.md), which also trusts preview URLs.
+// The shared deployment never does: anyone can name a Vercel project cooperate-bot-*.
+const PREVIEW_ORIGINS = ["https://cooperate-bot-*.vercel.app"];
 
 export const createAuth = (ctx: GenericCtx<DataModel>) => {
+  const origins = isSharedDeployment() ? ORIGINS : [...ORIGINS, ...PREVIEW_ORIGINS];
   const google =
     process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
       ? {
@@ -28,17 +33,19 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
 
   return betterAuth({
     baseURL: {
-      allowedHosts: ORIGINS.map((o) => o.replace(/^https?:\/\//, "")),
+      allowedHosts: origins.map((o) => o.replace(/^https?:\/\//, "")),
       fallback: process.env.SITE_URL,
       protocol: "auto",
     },
-    trustedOrigins: ORIGINS,
+    trustedOrigins: origins,
     database: authComponent.adapter(ctx),
     account: {
       // Google and a magic link to the same address are one account.
       accountLinking: { enabled: true, trustedProviders: ["google"] },
     },
     socialProviders: google,
+    // Password sign-in exists only for /dev/login, on backends where it's allowed.
+    emailAndPassword: { enabled: devLoginEnabled() },
     plugins: [
       magicLink({
         expiresIn: 60 * 15,
