@@ -59,6 +59,7 @@ export default defineSchema({
     aiAlong: v.optional(aiAlong), // "Bringing an AI along?"
     status: rsvpStatus,
     bot: v.optional(v.boolean()), // the cooperate.bot system account (seeded memos)
+    welcomed: v.optional(v.boolean()), // the bot has said hello in #general (lib/bot.ts#welcome)
   })
     .index("by_email", ["email"])
     .index("by_status", ["status"]),

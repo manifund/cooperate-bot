@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { aiAlong, rsvpStatus } from "./schema";
+import { welcome } from "./lib/bot";
 import { publicProfile } from "./lib/profiles";
 import { getViewer, profileByEmail, requireAdmin } from "./lib/viewer";
 
@@ -74,12 +75,14 @@ export const rsvp = mutation({
       await ctx.db.patch(viewer.profile._id, fields);
       return viewer.profile._id;
     }
-    return await ctx.db.insert("profiles", {
+    const id = await ctx.db.insert("profiles", {
       ...fields,
       email: viewer.email,
       image: viewer.user.image ?? undefined,
       status: viewer.isAdmin ? "accepted" : "requested",
     });
+    await welcome(ctx, id);
+    return id;
   },
 });
 
@@ -91,16 +94,20 @@ export const claimOrganizer = mutation({
     const viewer = await getViewer(ctx);
     if (!viewer?.isAdmin) return null;
     if (viewer.profile) {
-      if (viewer.profile.status !== "accepted")
+      if (viewer.profile.status !== "accepted") {
         await ctx.db.patch(viewer.profile._id, { status: "accepted" });
+        await welcome(ctx, viewer.profile._id);
+      }
       return viewer.profile._id;
     }
-    return await ctx.db.insert("profiles", {
+    const id = await ctx.db.insert("profiles", {
       email: viewer.email,
       name: viewer.user.name?.trim() || viewer.email.split("@")[0],
       image: viewer.user.image ?? undefined,
       status: "accepted",
     });
+    await welcome(ctx, id);
+    return id;
   },
 });
 
@@ -119,7 +126,9 @@ export const setStatus = mutation({
   args: { id: v.id("profiles"), status: rsvpStatus },
   handler: async (ctx, { id, status }) => {
     await requireAdmin(ctx);
+    const before = await ctx.db.get(id);
     await ctx.db.patch(id, { status });
+    if (status === "accepted" && before?.status !== "accepted") await welcome(ctx, id);
   },
 });
 
@@ -132,12 +141,15 @@ export const invite = mutation({
     const existing = await profileByEmail(ctx, lower);
     if (existing) {
       await ctx.db.patch(existing._id, { status: "accepted" });
+      if (existing.status !== "accepted") await welcome(ctx, existing._id);
       return existing._id;
     }
-    return await ctx.db.insert("profiles", {
+    const id = await ctx.db.insert("profiles", {
       email: lower,
       name: name.trim() || lower,
       status: "accepted",
     });
+    await welcome(ctx, id);
+    return id;
   },
 });
