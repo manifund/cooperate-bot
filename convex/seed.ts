@@ -1,5 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { internalMutation } from "./_generated/server";
+import { ensureSyncDoc } from "./collab";
 import { ensureBot } from "./lib/bot";
 
 // Run once per deployment: `bunx convex run seed:all`. Safe to re-run; it skips
@@ -225,19 +226,21 @@ export const all = internalMutation({
         }
         continue;
       }
-      await ctx.db.insert("memos", {
+      const body = JSON.stringify({ type: "doc", content: m.content });
+      const id = await ctx.db.insert("memos", {
         title: m.title,
         slug: m.slug,
         number: m.number,
         home: m.home,
         authorId: bot,
-        body: JSON.stringify({ type: "doc", content: m.content }),
+        body,
         text: plainText(m.content),
         sourceUrl: m.sourceUrl,
         sourceAuthor: m.sourceAuthor,
         updatedAt: Date.now() - i * 60_000, // keep the listing in this order
         updatedBy: bot,
       });
+      await ensureSyncDoc(ctx, id, body);
       added++;
     }
     return { channels: CHANNELS.length, memosAdded: added, memosUpdated: updated };

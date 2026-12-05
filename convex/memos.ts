@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
+import { deleteSyncDoc, ensureSyncDoc } from "./collab";
 import { loadProfiles } from "./lib/profiles";
 import { getViewer, requireParticipant } from "./lib/viewer";
 import { REACT_KINDS, reactKind } from "./schema";
@@ -128,7 +129,7 @@ export const create = mutation({
     const clean = title.trim();
     if (!clean) throw new ConvexError("Give your memo a title.");
     const slug = await uniqueSlug(ctx, clean);
-    await ctx.db.insert("memos", {
+    const id = await ctx.db.insert("memos", {
       title: clean,
       slug,
       status: "draft",
@@ -138,6 +139,7 @@ export const create = mutation({
       updatedAt: Date.now(),
       updatedBy: me._id,
     });
+    await ensureSyncDoc(ctx, id, EMPTY_DOC);
     return slug;
   },
 });
@@ -160,28 +162,17 @@ export const publish = mutation({
   },
 });
 
-// Saves the whole document (last write wins), like a shared doc without live cursors.
-// The homepage memo is organizers-only.
+// Renames a memo. Bodies are edited live through convex/collab.ts.
 export const save = mutation({
-  args: {
-    id: v.id("memos"),
-    title: v.optional(v.string()),
-    body: v.optional(v.string()),
-    text: v.optional(v.string()),
-  },
-  handler: async (ctx, { id, title, body, text }) => {
+  args: { id: v.id("memos"), title: v.string() },
+  handler: async (ctx, { id, title }) => {
     const me = await requireParticipant(ctx);
     const memo = await ctx.db.get(id);
     if (!memo) throw new ConvexError("Memo not found.");
     if (memo.home && !(await getViewer(ctx))?.isAdmin)
       throw new ConvexError("Only organizers can edit the homepage.");
-    if (body !== undefined) JSON.parse(body); // must be a Tiptap document
-    await ctx.db.patch(id, {
-      ...(title?.trim() ? { title: title.trim() } : {}),
-      ...(body !== undefined ? { body, text: text ?? "" } : {}),
-      updatedAt: Date.now(),
-      updatedBy: me._id,
-    });
+    if (!title.trim()) return;
+    await ctx.db.patch(id, { title: title.trim(), updatedAt: Date.now(), updatedBy: me._id });
   },
 });
 
@@ -201,6 +192,7 @@ export const remove = mutation({
         .collect();
       await Promise.all(rows.map((r) => ctx.db.delete(r._id)));
     }
+    await deleteSyncDoc(ctx, id);
     await ctx.db.delete(id);
   },
 });

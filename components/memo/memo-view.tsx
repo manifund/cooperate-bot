@@ -26,7 +26,6 @@ type MemoDoc = NonNullable<ReturnType<typeof useQuery<typeof api.memos.get>>>;
 export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "doc" }) {
   const me = useQuery(api.profiles.me);
   const discussion = useQuery(api.memos.discussion, { memoId: memo._id });
-  const save = useMutation(api.memos.save);
   const addComment = useMutation(api.memos.comment);
 
   const canParticipate = !!me?.canParticipate;
@@ -57,13 +56,6 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
         r.name && r.cursor ? [{ session: r.session, name: r.name, cursor: r.cursor }] : [],
       ),
     [presence.others],
-  );
-
-  const onSave = useCallback(
-    async (body: string, text: string) => {
-      await save({ id: memo._id, body, text });
-    },
-    [memo._id, save],
   );
 
   const comments = useMemo(() => (discussion?.comments ?? []) as Comment[], [discussion]);
@@ -161,9 +153,10 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
     <div className="relative">
       <MemoEditor
         key={editable ? "edit" : "read"}
+        memoId={memo._id}
         body={memo.body}
+        canEdit={canEditBody}
         editable={editable}
-        onSave={onSave}
         onReady={(e) => {
           editorRef.current = e;
           setEditor(e);
