@@ -10,6 +10,7 @@ export type Pending = { quote: string };
 type Filter = "open" | "humans" | "agents" | "resolved";
 
 // The comments column: inline threads in document order, then general comments.
+// "inline" shows only comments on text; "general" only whole-memo comments and the box.
 export function CommentsList({
   threads,
   repliesTo,
@@ -25,6 +26,8 @@ export function CommentsList({
   onSubmitGeneral,
   showFilters,
   emptyNote,
+  only,
+  reacts = true,
 }: {
   threads: Comment[];
   repliesTo: (id: Id<"memoComments">) => Comment[];
@@ -40,11 +43,15 @@ export function CommentsList({
   onSubmitGeneral: (body: string) => Promise<void>;
   showFilters: boolean;
   emptyNote: ReactNode;
+  only?: "inline" | "general";
+  reacts?: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>("open");
-  const shown = threads.filter((c) =>
-    filter === "resolved" ? c.resolved : filter === "agents" ? false : !c.resolved,
-  );
+  const shown = threads
+    .filter((c) => (only === "inline" ? !!c.anchorId : only === "general" ? !c.anchorId : true))
+    .filter((c) =>
+      filter === "resolved" ? c.resolved : filter === "agents" ? false : !c.resolved,
+    );
 
   return (
     <div className="flex flex-col gap-4">
@@ -77,7 +84,7 @@ export function CommentsList({
         </div>
       )}
 
-      {shown.length === 0 && !pending && (
+      {shown.length === 0 && !pending && only !== "general" && (
         <p className="text-muted text-[15px]">
           {filter === "agents"
             ? "No agent comments yet. Agents will post here, labelled with whose they are."
@@ -97,12 +104,13 @@ export function CommentsList({
             reactions={reactions}
             active={!!c.anchorId && active === c.anchorId}
             orphaned={!!c.anchorId && !anchors.includes(c.anchorId)}
+            reacts={reacts}
             onFocus={c.anchorId ? () => onFocusAnchor(c.anchorId!) : undefined}
           />
         </div>
       ))}
 
-      {canComment && filter !== "resolved" && (
+      {canComment && filter !== "resolved" && only !== "inline" && (
         <label className="flex flex-col gap-1.5 font-medium">
           Add a comment
           <Composer placeholder="Say something about the whole memo" onSubmit={onSubmitGeneral} />

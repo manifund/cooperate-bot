@@ -471,7 +471,7 @@ async function announceMerge(ctx: MutationCtx, r: Doc<"improvements">) {
   if (!site || !channel) return;
   await postAsBot(ctx, {
     channelId: site._id,
-    body: `Shipped #${r.number}: ${r.title ?? r.request.slice(0, 80)}. Asked by ${requester?.name ?? "someone"} in #${channel.name}. ${SITE}/chat/${channel.slug}/${r.threadId}`,
+    body: `Shipped #${r.number}: ${r.title ?? r.request.slice(0, 80)}. Asked by ${requester?.name ?? "someone"} in #${channel.slug}/${r.threadId}.`,
   });
 }
 

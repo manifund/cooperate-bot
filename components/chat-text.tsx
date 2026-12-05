@@ -5,6 +5,7 @@ import { Linkify } from "@/components/linkify";
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Finds @Name mentions (known names only, longest first) and #channel links in chat text.
+// "#channel/<messageId>" links to that thread but still reads as "#channel".
 export function mentionPattern(names: string[], channels: string[]) {
   const alt = (xs: string[]) =>
     [...new Set(xs)]
@@ -14,7 +15,9 @@ export function mentionPattern(names: string[], channels: string[]) {
       .join("|");
   const people = alt(names);
   const rooms = alt(channels);
-  const parts = [people && `@(${people})`, rooms && `#(${rooms})`].filter(Boolean).join("|");
+  const parts = [people && `@(${people})`, rooms && `#(${rooms})(?:/([a-z0-9]{20,}))?`]
+    .filter(Boolean)
+    .join("|");
   if (!parts) return null;
   return new RegExp(`(?<![\\p{L}\\p{N}_@#])(?:${parts})(?![\\p{L}\\p{N}_])`, "giu");
 }
@@ -51,10 +54,10 @@ export function ChatText({
       out.push(
         <Link
           key={`c${at}`}
-          href={`/chat/${m[2].toLowerCase()}`}
+          href={`/chat/${m[2].toLowerCase()}${m[3] ? `/${m[3]}` : ""}`}
           className="bg-agent-tint text-agent-text rounded px-0.5 font-sans text-[0.95em] font-medium no-underline hover:underline"
         >
-          {m[0]}
+          #{m[2]}
         </Link>,
       );
     }

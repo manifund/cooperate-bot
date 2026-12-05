@@ -124,3 +124,14 @@ body:has(.chat-shell) {
   height: 100dvh;
   overflow: hidden;
 }
+.memo-prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 8px;
+}
+.memo-prose img.ProseMirror-selectednode {
+  outline: 2px solid var(--color-agent);
+  outline-offset: 2px;
+}
