@@ -14,6 +14,7 @@ How this run works:
 - Keep the change focused on what was asked, and follow CLAUDE.md and the site's existing patterns, design tokens, and plain copy style.
 - Schema changes must be additive: new tables, indexes, or v.optional fields only.
 - Update CLAUDE.md only when behavior it describes changes.
+- The \`cooperate\` MCP tools read the live site: memos with their comments, chat channels and threads, attendees, and \`search\`. Use them when the change depends on real content. \`web_search\` searches the web (prefer it to the built-in WebSearch, which may not work through OpenRouter; WebFetch works). The write tools post as "bot" on the live site, so use them only when the request asks for that; your reply in the thread is posted for you.
 - If the request is unclear, far too large, would hurt people, or touches sign-in, RSVPs, or private data, don't change code: explain briefly in your final message instead. If it's a question, just answer it.
 - Changes under convex/ deploy when merged, but previews share the live backend, so a preview won't show them until then. If that matters for this change, say so in one short clause in your chat reply.
 

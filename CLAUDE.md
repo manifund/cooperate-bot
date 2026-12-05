@@ -27,8 +27,17 @@ Mentioning `@bot` in any chat channel asks the site's bot a question or asks it 
 - `improvements.begin` asks Opus (OpenRouter, Convex env `OPENROUTER_API_KEY`) whether it's a question, answered right there, or a change. `!chat` / `!code` / `!new` / `!help` after the mention steer it (`convex/lib/improve.ts#readRequest`).
 - A change goes to `/api/improve` (Convex env `IMPROVE_URL`, guarded by `CONVEX_SERVER_SECRET`), which starts a Vercel Sandbox and runs `scripts/improve-runner.ts` (Agent SDK, Opus via OpenRouter). The runner reports steps to `convex/runner.ts` with a per-run key, then hands its changed files back to the route.
 - Runs start from a saved Vercel Sandbox snapshot (main cloned, bun and `node_modules` installed; `lib/improve-snapshot.ts`, current one in Convex `sandboxSnapshots`) and fetch their branch on top. It's rebuilt in the background after a run once it's 6h old; without one, runs clone from git. The snapshot's sandbox gets no keys at all.
-- `lib/improve-finish.ts` commits them to `bot/<n>` through the GitHub API as the GitHub App (Vercel env `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`), opens a PR, and merges it if `MERGE_POLICY` (`classify`: an Opus review against a checklist) passes. `SENSITIVE_PATHS` always wait for an organizer, who gets Merge/Close on the card.
+- `lib/improve-finish.ts` commits them to `bot/<n>` through the GitHub API as the GitHub App (Vercel env `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`), opens a PR, and merges it if `MERGE_POLICY` (`classify`: an Opus review against a checklist) passes. `SENSITIVE_PATHS` (kept minimal: secrets, sign-in, agent keys, and the merge policy itself) always wait for an organizer, who gets Merge/Close on the card; @bot can change its own tools and prompts through the normal review.
 - A later `@bot` in the same thread continues the thread's open PR (fresh sandbox on its branch, main merged in), unless it says `!new`. Requests sent while a run is going wait for it.
 - The sandbox never gets GitHub credentials or `CONVEX_SERVER_SECRET`. Keep it that way.
 - Limits: 20 runs per person and 100 site-wide per day; organizers aren't limited. Merges are announced in `#site`; `/improvements` lists every run, and `/improvements/<n>` shows its log. All public, like chat.
 - Chat threads: replies set `messages.parentId`; the thread's first message keeps `replyCount`. `/chat/<channel>/<messageId>` opens a thread.
+
+## MCP server and agent keys
+
+The site is an MCP server at `https://cooperate.bot/mcp` (next.config.ts rewrites it to the Convex HTTP action in `convex/mcp.ts`: stateless streamable HTTP, one JSON-RPC message per POST). Documented for people on `/agents`.
+
+- Tools are listed in `convex/lib/tools.ts` and implemented in `convex/agentTools.ts`. Read tools are open to anyone; write tools need a Bearer key; `web_search` (OpenRouter's search tool, on the site's credit) is bot-only.
+- Keys (`cb_…`, table `agentKeys`, only the SHA-256 kept) are made and revoked on `/agents` by accepted attendees (`convex/agents.ts`). A key acts as its person with the same permissions; what it writes is stored under their profile with `agentName` set and shows in blue as "<name>'s <agentName>". Agents can edit or publish only their person's own memos.
+- @bot uses the same tools. Q&A (`improvements.begin`) is a tool loop over OpenRouter chat completions plus `openrouter:web_search`; tool calls show as steps on the card and in the run log. Code runs get the server as the `cooperate` MCP server, signed in with `run.<improvementId>.<runToken>`, which acts as the bot and dies with the run.
+- No OAuth yet, so claude.ai/ChatGPT connectors can read but not write.
