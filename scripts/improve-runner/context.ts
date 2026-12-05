@@ -11,7 +11,7 @@ export type Brief = {
   requester: string;
   channel: string;
   threadUrl: string;
-  thread: { author: string; text: string }[];
+  thread: { author: string; text: string; images?: string[] }[];
   otherWork: { open: OtherPr[]; merged: OtherPr[] };
 };
 

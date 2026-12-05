@@ -11,6 +11,7 @@ import {
   SNAPSHOT_MAX_AGE_MS,
   hashRunToken,
 } from "./lib/improve";
+import { imageUrls } from "./lib/bot";
 import { checkServerSecret } from "./lib/viewer";
 import schema from "./schema";
 
@@ -54,7 +55,8 @@ export const claimImprovement = mutation({
         if (!earlier || earlier._id === id) continue;
         text = `[Run #${earlier.number}, ${earlier.status}${earlier.prNumber ? `, PR #${earlier.prNumber}` : ""}] ${earlier.summary ?? earlier.error ?? ""}`;
       }
-      thread.push({ author: names.get(m.authorId)!, text });
+      const images = await imageUrls(ctx, m);
+      thread.push({ author: names.get(m.authorId)!, text, ...(images.length && { images }) });
     }
     return {
       number: r.number,

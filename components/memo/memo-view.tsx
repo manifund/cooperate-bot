@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
-import { EventCard } from "@/components/event-card";
 import { HereNow } from "@/components/here-now";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -220,7 +219,6 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
       <div className="mx-auto grid max-w-[1360px] gap-12 px-5 pt-10 sm:px-8 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,700px)_minmax(260px,1fr)]">
         <style>{highlightCss}</style>
         <aside aria-label="Event" className="flex flex-col gap-7">
-          <EventCard />
           <div className="hidden lg:block">
             <MemoSidebar variant="home" current={memo.slug} />
           </div>

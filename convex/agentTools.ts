@@ -10,6 +10,7 @@ import { fromMarkdown, plainText, toMarkdown } from "../lib/markdown";
 import { actorValidator, type Actor } from "./agents";
 import { sendMessage } from "./chat";
 import { BOT_NAME } from "./lib/improve";
+import { imageUrls } from "./lib/bot";
 import { loadProfiles } from "./lib/profiles";
 import { ensureSyncDoc, replaceMemoBody, replaceMemoText } from "./collab";
 import { EMPTY_DOC, addComment, findMemo, uniqueSlug } from "./memos";
@@ -71,7 +72,8 @@ async function messageLines(ctx: QueryCtx, rows: Doc<"messages">[]) {
           ? `[@bot run #${run.number}, ${run.status}${run.prUrl ? `, ${run.prUrl}` : ""}] ${run.summary ?? run.error ?? ""}`
           : "[@bot run]";
       }
-      const images = m.images?.length ? ` [${m.images.length} image(s)]` : "";
+      const urls = await imageUrls(ctx, m);
+      const images = urls.map((u) => ` [image: ${u}]`).join("");
       const replies = m.replyCount ? ` (${m.replyCount} replies)` : "";
       return `- [${m._id}] ${when(m._creationTime)} ${byline(people.get(m.authorId), m.agentName)}: ${body}${images}${replies}`;
     }),
