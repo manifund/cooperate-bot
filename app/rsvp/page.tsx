@@ -113,12 +113,17 @@ export default function Rsvp() {
             <ProfileForm me={me} fill={fill} onDone={() => (clear(), setEditing(false))} />
           ) : (
             answer && (
-              <button
-                onClick={() => setEditing(true)}
-                className="border-ink mt-8 rounded-lg border-[1.5px] px-4 py-2 font-medium"
-              >
-                {answer === "no" ? "Edit your profile" : "Add a memo idea or edit your profile"}
-              </button>
+              <>
+                {answer !== "no" && !(p?.memoIdea && p?.bio) && <AskAi mode="profile" />}
+                <button
+                  onClick={() => setEditing(true)}
+                  className="border-ink mt-8 rounded-lg border-[1.5px] px-4 py-2 font-medium"
+                >
+                  {answer === "no"
+                    ? "Edit your profile"
+                    : "Or add a memo idea and edit it yourself"}
+                </button>
+              </>
             )
           )}
         </>
