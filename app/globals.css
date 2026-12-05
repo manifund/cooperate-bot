@@ -124,6 +124,84 @@ body:has(.chat-shell) {
   height: 100dvh;
   overflow: hidden;
 }
+
+/* Other people's cursors in a memo (components/memo/presence-cursors.ts). Zero-width, so
+   they never move the text. */
+.presence-caret,
+.presence-pointer {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 1em;
+  vertical-align: text-top;
+  pointer-events: none;
+  user-select: none;
+}
+.presence-caret {
+  height: 1.2em;
+  margin-top: -0.1em;
+  border-left: 2px solid var(--presence);
+  margin-left: -1px;
+}
+.presence-pointer svg {
+  position: absolute;
+  top: 0.15em;
+  left: -1px;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.2));
+}
+.presence-label {
+  position: absolute;
+  left: -2px;
+  bottom: 100%;
+  padding: 1px 6px;
+  border-radius: 6px 6px 6px 0;
+  background: var(--presence);
+  color: #fff;
+  font: 600 11px/1.4 var(--font-sans);
+  white-space: nowrap;
+  letter-spacing: 0;
+  z-index: 5;
+}
+.presence-pointer .presence-label {
+  top: 1.35em;
+  bottom: auto;
+  left: 13px;
+  border-radius: 0 6px 6px 6px;
+}
+
+/* Chat's typing indicator. */
+.typing-dots {
+  display: inline-flex;
+  gap: 2px;
+}
+.typing-dots span {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: typing-dot 1.2s infinite ease-in-out;
+}
+.typing-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes typing-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typing-dots span {
+    animation: none;
+  }
+}
 .memo-prose img {
   display: block;
   max-width: 100%;
@@ -134,4 +212,91 @@ body:has(.chat-shell) {
 .memo-prose img.ProseMirror-selectednode {
   outline: 2px solid var(--color-agent);
   outline-offset: 2px;
+}
+
+/* Chat messages and the chat composer: light formatting, kept compact. */
+.chat-prose > * + *,
+.chat-prose .ProseMirror > * + * {
+  margin-top: 0.3em;
+}
+.chat-prose p {
+  white-space: pre-wrap;
+}
+.chat-prose ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.chat-prose ol {
+  list-style: decimal;
+  padding-left: 1.6em;
+}
+.chat-prose li > ul,
+.chat-prose li > ol {
+  margin-top: 0.1em;
+}
+.chat-prose li > p {
+  margin: 0;
+}
+.chat-prose blockquote {
+  border-left: 3px solid var(--color-line);
+  padding-left: 0.75em;
+  color: var(--color-muted);
+}
+.chat-prose a {
+  color: var(--color-agent-text);
+}
+.chat-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--color-surface);
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+}
+.chat-prose pre {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  line-height: 1.5;
+  background: var(--color-surface);
+  padding: 0.5em 0.75em;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-prose pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+.chat-prose .ProseMirror {
+  outline: none;
+}
+.chat-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #a3a39c;
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+.mention-pill {
+  display: inline-block;
+  border-radius: 9999px;
+  padding: 0 0.45em;
+  font-family: var(--font-sans);
+  font-size: 0.9em;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: nowrap;
+  background: var(--color-agent-tint);
+  color: var(--color-agent-text);
+  text-decoration: none;
+}
+a.mention-pill:hover {
+  background: var(--color-agent-tint-2);
+}
+.mention-pill.is-me {
+  background: var(--color-human-tint-2);
+  color: var(--color-ink);
+}
+.chat-prose .ProseMirror .mention-pill {
+  cursor: default;
 }

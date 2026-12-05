@@ -36,7 +36,8 @@ import { publicProfile } from "./lib/profiles";
 import { requireAdmin } from "./lib/viewer";
 
 const DAY = 24 * 60 * 60 * 1000;
-const SITE = process.env.SITE_URL ?? "https://cooperate.bot";
+// Public links always point at the live site: SITE_URL on the shared deployment can be localhost.
+const SITE = "https://cooperate.bot";
 
 const going = (r: Doc<"improvements">) => r.status === "queued" || r.status === "running";
 
@@ -563,7 +564,7 @@ async function announceMerge(ctx: MutationCtx, r: Doc<"improvements">) {
   if (!site || !channel) return;
   await postAsBot(ctx, {
     channelId: site._id,
-    body: `Shipped #${r.number}: ${r.title ?? r.request.slice(0, 80)}. Asked by ${requester?.name ?? "someone"} in #${channel.name}. ${SITE}/chat/${channel.slug}/${r.threadId}`,
+    body: `Shipped #${r.number}: ${r.title ?? r.request.slice(0, 80)}. Asked by ${requester?.name ?? "someone"} in #${channel.slug}/${r.threadId}.`,
   });
 }
 

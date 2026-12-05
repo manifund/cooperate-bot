@@ -4,15 +4,18 @@ import type { Editor } from "@tiptap/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { EventCard } from "@/components/event-card";
+import { HereNow } from "@/components/here-now";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { event } from "@/lib/event";
+import { usePresence, type Crowd } from "@/lib/presence";
 import type { Comment } from "./comments";
 import { MemoEditor, type SaveStatus, type Selection } from "./editor";
 import { MemoSidebar, memoLabel } from "./memo-sidebar";
+import type { RemoteCursor } from "./presence-cursors";
 import { ReactChips } from "./reactions";
 import { AgentTab, CommentsList, SidePanelTabs } from "./side-panel";
 
@@ -44,6 +47,17 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
   const [tab, setTab] = useState<"comments" | "agent">("comments");
 
   const editable = canEditBody && mode === "editing";
+
+  // The homepage and /memos/home are the same room: an organizer editing the homepage
+  // shows up, caret and all, for everyone reading it.
+  const presence = usePresence(`memo:${memo._id}`);
+  const cursors = useMemo(
+    () =>
+      presence.others.flatMap((r): RemoteCursor[] =>
+        r.name && r.cursor ? [{ session: r.session, name: r.name, cursor: r.cursor }] : [],
+      ),
+    [presence.others],
+  );
 
   const onSave = useCallback(
     async (body: string, text: string) => {
@@ -104,6 +118,35 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
       ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
+  // Where a margin card wants to sit: level with its highlight, or with the selection
+  // being commented on. Viewport coordinates; the margin converts them.
+  const locate = useCallback(
+    (key: string) => {
+      if (key === "pending") {
+        const view = editorRef.current?.view;
+        if (!pending || !view) return null;
+        try {
+          return view.coordsAtPos(pending.from).top;
+        } catch {
+          return null;
+        }
+      }
+      const el = document.querySelector(`[data-comment-id="${CSS.escape(key)}"]`);
+      return el ? el.getBoundingClientRect().top : null;
+    },
+    [pending],
+  );
+
+  // Clicking anywhere but a card or a highlight puts the active thread down.
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (!t?.closest?.("[data-card], [data-comment-id]")) setActive(null);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
+
   // Pink highlights for open human threads; the active one stronger.
   const highlightCss = openInline
     .map(
@@ -131,6 +174,8 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
         onStatus={setStatus}
         onUploadStatus={setUpload}
         flushRef={flushRef}
+        cursors={cursors}
+        onCursor={presence.setCursor}
         insertImagesRef={insertImagesRef}
       />
       {canCommentInline && selection && !pending && (
@@ -155,8 +200,11 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
     />
   );
 
-  const commentsList = (
+  const commentsList = (only: "inline" | "general") => (
     <CommentsList
+      only={only}
+      locate={only === "inline" ? locate : undefined}
+      reacts={variant !== "home"}
       threads={threads}
       repliesTo={repliesTo}
       anchors={anchors}
@@ -169,7 +217,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
       onSubmitPending={submitInline}
       onCancelPending={() => setPending(null)}
       onSubmitGeneral={(body) => addComment({ memoId: memo._id, body }).then(() => {})}
-      showFilters={variant === "doc"}
+      showFilters={variant === "doc" && only === "inline"}
       emptyNote={<JoinNote me={me} canEdit={canCommentInline} />}
     />
   );
@@ -188,8 +236,12 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
           <h1 className="mb-7 text-[clamp(52px,5.4vw,92px)] leading-[0.92] font-black tracking-[-0.045em]">
             {memo.title}
           </h1>
+          {(presence.crowd.named.length > 0 || presence.crowd.anonymous > 0) && (
+            <div className="-mt-3 mb-7">
+              <HereNow crowd={presence.crowd} />
+            </div>
+          )}
           {editorEl}
-          <div className="mt-8">{reacts}</div>
           <p className="text-muted mt-8 text-base">
             Everything is publicly readable, by people and by LLMs. Accepted attendees can comment,
             react and submit memos.
@@ -202,10 +254,11 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
               </>
             )}
           </p>
+          <section aria-label="Comments" className="mt-10">
+            {commentsList("general")}
+          </section>
         </article>
-        <aside aria-label="Margin comments" className="xl:pt-56">
-          {commentsList}
-        </aside>
+        <aside aria-label="Margin comments">{commentsList("inline")}</aside>
         <div className="lg:hidden">
           <MemoSidebar variant="home" current={memo.slug} />
         </div>
@@ -222,6 +275,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
         setMode={setMode}
         myProfileId={myProfileId}
         isAdmin={!!me?.isAdmin}
+        crowd={presence.crowd}
       />
       <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_380px]">
         <aside className="border-line hidden border-r p-5 lg:block">
@@ -243,17 +297,21 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             <Byline memo={memo} />
             <div className="mt-8">{editorEl}</div>
             <div className="mt-10">{reacts}</div>
+            {(canParticipate || threads.some((t) => !t.anchorId)) && (
+              <section aria-label="Comments on the whole memo" className="mt-10">
+                <p className="text-muted mb-3 font-mono text-xs tracking-[0.06em] uppercase">
+                  On the whole memo
+                </p>
+                {commentsList("general")}
+              </section>
+            )}
             <DeleteMemo memo={memo} myProfileId={myProfileId} isAdmin={!!me?.isAdmin} />
           </article>
         </section>
         <aside className="border-line border-t xl:border-t-0 xl:border-l">
-          <SidePanelTabs
-            tab={tab}
-            onTab={setTab}
-            count={threads.filter((t) => !t.resolved).length}
-          />
+          <SidePanelTabs tab={tab} onTab={setTab} count={openInline.length} />
           <div className="p-5">
-            {tab === "comments" ? commentsList : <AgentTab slug={memo.slug} />}
+            {tab === "comments" ? commentsList("inline") : <AgentTab slug={memo.slug} />}
           </div>
         </aside>
       </div>
@@ -298,6 +356,7 @@ function DocHeader({
   setMode,
   myProfileId,
   isAdmin,
+  crowd,
 }: {
   memo: MemoDoc;
   canEdit: boolean;
@@ -305,6 +364,7 @@ function DocHeader({
   setMode: (m: "editing" | "reading") => void;
   myProfileId?: Id<"profiles">;
   isAdmin: boolean;
+  crowd: Crowd;
 }) {
   const publish = useMutation(api.memos.publish);
   const canPublish = memo.draft && (memo.authorId === myProfileId || isAdmin);
@@ -317,7 +377,8 @@ function DocHeader({
         <span className="text-muted">/</span>{" "}
         {memo.draft ? memo.title : memoLabel({ ...memo, home: !!memo.home })}
       </p>
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex items-center gap-4">
+        <HereNow crowd={crowd} />
         {canEdit && (
           <label className="text-muted flex items-center gap-2">
             Mode

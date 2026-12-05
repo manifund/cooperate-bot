@@ -59,6 +59,7 @@ export default defineSchema({
     aiAlong: v.optional(aiAlong), // "Bringing an AI along?"
     status: rsvpStatus,
     bot: v.optional(v.boolean()), // the cooperate.bot system account (seeded memos)
+    welcomed: v.optional(v.boolean()), // the bot has said hello in #general (lib/bot.ts#welcome)
   })
     .index("by_email", ["email"])
     .index("by_status", ["status"]),
@@ -207,6 +208,30 @@ export default defineSchema({
   })
     .index("by_hash", ["keyHash"])
     .index("by_profile", ["profileId"]),
+
+  // Who's on a page right now, one row per open tab (lib/presence.ts). Rooms: "memo:<id>",
+  // "chat:<slug>". Signed-out visitors have no who/name and never a cursor. Rows a tab
+  // didn't clean up are swept by a cron (convex/presence.ts).
+  presence: defineTable({
+    room: v.string(),
+    session: v.string(), // random per tab and page
+    who: v.optional(v.string()), // profile id, or auth user id before an RSVP
+    name: v.optional(v.string()),
+    image: v.optional(v.string()),
+    // Memos: an editor's caret/selection, or a reader's pointer, as ProseMirror positions.
+    cursor: v.optional(
+      v.object({
+        kind: v.union(v.literal("caret"), v.literal("pointer")),
+        from: v.number(),
+        to: v.number(),
+      }),
+    ),
+    typing: v.optional(v.string()), // chat: "channel", or the thread's id
+    lastSeen: v.number(),
+  })
+    .index("by_session", ["session"])
+    .index("by_room", ["room", "lastSeen"])
+    .index("by_seen", ["lastSeen"]),
 
   // What each run did, step by step, for /improvements/<number>.
   improvementLogs: defineTable({

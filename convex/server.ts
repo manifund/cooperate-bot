@@ -14,7 +14,8 @@ import {
 import { checkServerSecret } from "./lib/viewer";
 import schema from "./schema";
 
-const SITE = process.env.SITE_URL ?? "https://cooperate.bot";
+// Public links always point at the live site: SITE_URL on the shared deployment can be localhost.
+const SITE = "https://cooperate.bot";
 
 // Marks a queued code run as running and returns what the runner needs. Null if it was
 // already claimed, so a retried request can't start a second sandbox. `runTokenHash` is the
