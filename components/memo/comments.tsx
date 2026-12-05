@@ -2,7 +2,7 @@
 
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
@@ -12,7 +12,20 @@ export type Comment = Doc<"memoComments"> & {
   author: { name: string; image?: string } | null;
 };
 
-// A comment thread. Human comments are pink (agents, when they arrive, are blue).
+// Comments an agent wrote over MCP carry the agent's name. Human comments are pink, agents' blue.
+export const agentOf = (c: Comment) =>
+  "agentName" in c && typeof c.agentName === "string" ? c.agentName : undefined;
+
+// "just now", "5m", "3h", then a date: like a doc's comment margin.
+export function when(t: number) {
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+// A comment thread, as a card in the margin (or under the memo for whole-memo comments).
 export function Thread({
   root,
   replies,
@@ -37,23 +50,51 @@ export function Thread({
   const comment = useMutation(api.memos.comment);
   const setResolved = useMutation(api.memos.setResolved);
   const [replying, setReplying] = useState(false);
+  const agent = !!agentOf(root);
+  const anchored = !!root.anchorId;
+  const showComposer = canReply && !root.resolved && (active || replying);
   return (
     <div
       onClick={onFocus}
-      className={`border-human rounded-[14px] border-[1.5px] p-4 text-[15px] leading-normal ${
-        root.resolved ? "bg-white opacity-70" : "bg-human-tint"
-      } ${active ? "ring-human-tint-2 ring-4" : ""} ${onFocus ? "cursor-pointer" : ""}`}
+      className={`group/thread rounded-xl border bg-white p-3.5 text-[14px] leading-normal transition-[box-shadow,translate,border-color] ${
+        active
+          ? `${agent ? "border-agent" : "border-human"} shadow-[0_6px_24px_rgba(0,0,0,0.12)] xl:-translate-x-2`
+          : "border-line shadow-[0_1px_3px_rgba(0,0,0,0.06)] hover:shadow-[0_2px_10px_rgba(0,0,0,0.09)]"
+      } ${root.resolved ? "opacity-60" : ""} ${onFocus && !active ? "cursor-pointer" : ""}`}
     >
+      {root.quote && (
+        <p
+          className={`text-muted mb-3 line-clamp-2 border-l-[3px] pl-2.5 font-serif text-[13px] ${
+            agent ? "border-agent" : "border-human"
+          }`}
+        >
+          {root.quote}
+          {orphaned && <span className="font-sans italic"> (text removed)</span>}
+        </p>
+      )}
       <CommentBody
         c={root}
-        quote={root.quote}
-        orphaned={orphaned}
         myProfileId={myProfileId}
         reactions={reacts ? reactions : []}
         canReact={reacts && canReply}
+        actions={
+          canReply && anchored ? (
+            <IconButton
+              label={root.resolved ? "Reopen" : "Resolve"}
+              onClick={() => setResolved({ id: root._id, resolved: !root.resolved })}
+              always={active}
+            >
+              {root.resolved ? (
+                <path d="M4 10a6 6 0 1 0 2-4.5M4 3v3h3" />
+              ) : (
+                <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+              )}
+            </IconButton>
+          ) : null
+        }
       />
       {replies.map((r) => (
-        <div key={r._id} className="border-human mt-3 border-l-2 pl-3">
+        <div key={r._id} className="mt-3.5">
           <CommentBody
             c={r}
             myProfileId={myProfileId}
@@ -62,87 +103,132 @@ export function Thread({
           />
         </div>
       ))}
-      {canReply && (
+      {showComposer ? (
         <div className="mt-3" onClick={(e) => e.stopPropagation()}>
-          {replying ? (
-            <Composer
-              autoFocus
-              placeholder="Reply"
-              submitLabel="Reply"
-              onSubmit={async (body) => {
-                await comment({ memoId: root.memoId, body, parentId: root._id });
-                setReplying(false);
-              }}
-              onCancel={() => setReplying(false)}
-            />
-          ) : (
-            <div className="flex gap-2">
-              <button onClick={() => setReplying(true)} className={outlineBtn}>
-                Reply
-              </button>
-              {root.anchorId && (
-                <button
-                  onClick={() => setResolved({ id: root._id, resolved: !root.resolved })}
-                  className={outlineBtn}
-                >
-                  {root.resolved ? "Reopen" : "Resolve"}
-                </button>
-              )}
-            </div>
-          )}
+          <Composer
+            autoFocus={replying}
+            compact
+            placeholder="Reply…"
+            submitLabel="Reply"
+            onSubmit={async (body) => {
+              await comment({ memoId: root.memoId, body, parentId: root._id });
+              setReplying(false);
+            }}
+            onCancel={replying ? () => setReplying(false) : undefined}
+          />
         </div>
+      ) : (
+        canReply &&
+        !root.resolved &&
+        !anchored && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setReplying(true);
+            }}
+            className="text-muted hover:text-ink mt-2 text-[13px] font-medium"
+          >
+            Reply
+          </button>
+        )
       )}
     </div>
   );
 }
 
-const outlineBtn =
-  "rounded-lg border-[1.5px] border-line bg-white px-3.5 py-1.5 text-sm hover:border-ink";
+function IconButton({
+  label,
+  onClick,
+  always = false,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  always?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className={`text-muted hover:bg-surface hover:text-ink rounded-full p-1.5 focus-visible:opacity-100 ${
+        always ? "" : "opacity-0 group-hover/thread:opacity-100"
+      }`}
+    >
+      <svg
+        viewBox="0 0 20 20"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {children}
+      </svg>
+    </button>
+  );
+}
 
 function CommentBody({
   c,
-  quote,
-  orphaned,
   myProfileId,
   reactions,
   canReact,
+  actions,
 }: {
   c: Comment;
-  quote?: string;
-  orphaned?: boolean;
   myProfileId?: Id<"profiles">;
   reactions: Reaction[];
   canReact: boolean;
+  actions?: ReactNode;
 }) {
   const del = useMutation(api.memos.deleteComment);
+  const [picking, setPicking] = useState(false);
   const mine = reactions.filter((r) => r.commentId === c._id);
+  const agentName = agentOf(c);
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <Avatar name={c.author?.name ?? "?"} image={c.author?.image} size={22} />
-        <span className="font-bold">{c.author?.name ?? "Someone"}</span>
-        {quote ? (
-          <span className="text-muted min-w-0 truncate text-sm">
-            on “{quote.length > 40 ? quote.slice(0, 40) + "…" : quote}”
-            {orphaned && " (text removed)"}
-          </span>
-        ) : (
-          <span className="text-muted font-mono text-xs">human</span>
-        )}
-        {myProfileId === c.authorId && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              void del({ id: c._id });
-            }}
-            className="text-muted hover:text-reject ml-auto text-xs"
-          >
-            Delete
-          </button>
-        )}
+      <div className="flex items-center gap-2.5">
+        <Avatar name={c.author?.name ?? "?"} image={c.author?.image} size={28} />
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className={`truncate font-semibold ${agentName ? "text-agent-text" : ""}`}>
+            {c.author?.name ?? "Someone"}
+            {agentName && `’s ${agentName}`}
+          </p>
+          <p className="text-muted text-xs">
+            {when(c._creationTime)}
+            {agentName && <span className="text-agent-text font-mono"> · agent</span>}
+          </p>
+        </div>
+        <div className="-mr-1.5 flex shrink-0 items-center">
+          {canReact && (
+            <IconButton label="React" onClick={() => setPicking(!picking)} always={picking}>
+              <circle cx="10" cy="10" r="7" />
+              <path d="M7.2 11.8a3.4 3.4 0 0 0 5.6 0M7.5 8h.01M12.5 8h.01" />
+            </IconButton>
+          )}
+          {myProfileId === c.authorId && (
+            <IconButton
+              label="Delete"
+              onClick={() => {
+                if (window.confirm("Delete this comment?")) void del({ id: c._id });
+              }}
+            >
+              <path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6" />
+            </IconButton>
+          )}
+          {actions}
+        </div>
       </div>
-      <p className="mt-2 whitespace-pre-wrap">{c.body}</p>
-      {(mine.length > 0 || canReact) && (
+      <p className="mt-1.5 break-words whitespace-pre-wrap">{c.body}</p>
+      {(mine.length > 0 || picking) && (
         <div className="mt-2" onClick={(e) => e.stopPropagation()}>
           <ReactChips
             memoId={c.memoId}
@@ -151,6 +237,8 @@ function CommentBody({
             myProfileId={myProfileId}
             canReact={canReact}
             small
+            all={picking}
+            onPicked={() => setPicking(false)}
           />
         </div>
       )}
@@ -163,12 +251,14 @@ export function Composer({
   onSubmit,
   onCancel,
   autoFocus,
+  compact = false,
   submitLabel = "Comment",
 }: {
   placeholder: string;
   onSubmit: (body: string) => Promise<void>;
   onCancel?: () => void;
   autoFocus?: boolean;
+  compact?: boolean;
   submitLabel?: string;
 }) {
   const [body, setBody] = useState("");
@@ -201,31 +291,33 @@ export function Composer({
     <div>
       <textarea
         autoFocus={autoFocus}
-        rows={2}
+        rows={1}
         value={body}
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={onKeyDown}
         placeholder={placeholder}
-        className="border-ink focus:border-agent field-sizing-content min-h-12 w-full resize-none rounded-[10px] border-[1.5px] bg-white px-3 py-2.5 text-[15px] focus:outline-none"
+        className={`border-line focus:border-ink field-sizing-content w-full resize-none rounded-full border bg-white px-3.5 py-2 text-[14px] focus:rounded-[10px] focus:outline-none ${
+          compact ? "min-h-9" : "min-h-10"
+        } ${body ? "rounded-[10px]" : ""}`}
       />
       {error && <p className="text-reject text-sm">{error}</p>}
       {(body.trim() || onCancel) && (
-        <div className="mt-2 flex gap-2">
-          <button
-            onClick={submit}
-            disabled={busy || !body.trim()}
-            className="bg-ink hover:bg-agent rounded-lg px-4 py-1.5 text-sm font-bold text-white disabled:opacity-40"
-          >
-            {submitLabel}
-          </button>
+        <div className="mt-2 flex justify-end gap-1.5">
           {onCancel && (
             <button
               onClick={onCancel}
-              className="text-muted hover:text-ink rounded-lg px-3 py-1.5 text-sm"
+              className="text-muted hover:text-ink rounded-full px-3 py-1.5 text-[13px] font-medium"
             >
               Cancel
             </button>
           )}
+          <button
+            onClick={submit}
+            disabled={busy || !body.trim()}
+            className="bg-ink hover:bg-agent rounded-full px-4 py-1.5 text-[13px] font-bold text-white disabled:opacity-40"
+          >
+            {submitLabel}
+          </button>
         </div>
       )}
     </div>
