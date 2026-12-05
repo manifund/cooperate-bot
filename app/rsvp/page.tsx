@@ -63,12 +63,15 @@ export default function Rsvp() {
       </p>
 
       {fill ? (
-        <p className="mt-8 rounded-xl bg-agent-tint p-4 text-agent-text">
-          <span className="font-bold">Your AI filled this in.</span>{" "}
-          {me === null
-            ? "Sign in, then check its answers and send."
-            : "Check the answers in blue, change anything, then send."}
-        </p>
+        <div className="mt-8 rounded-xl bg-agent-tint p-4 text-agent-text">
+          <p>
+            <span className="font-bold">Your AI filled this in.</span>{" "}
+            {me === null
+              ? "Sign in, then check its answers and send. You can change anything."
+              : "Check the answers in blue, change anything, then send."}
+          </p>
+          {me === null && <FillPreview fill={fill} />}
+        </div>
       ) : (
         me !== undefined && showForm && <AskAi />
       )}
@@ -105,6 +108,38 @@ export default function Rsvp() {
         />
       )}
     </main>
+  );
+}
+
+const FILL_LABELS: [keyof Fill, string][] = [
+  ["name", "Name"],
+  ["ai", "Bringing an AI"],
+  ["memoIdea", "Memo idea"],
+  ["affiliation", "Works on"],
+  ["url", "Website"],
+  ["bio", "Bio"],
+];
+const AI_NAMES: Record<string, string> = {
+  claude: "Claude",
+  chatgpt: "ChatGPT",
+  other: "Another AI",
+  no: "Just me",
+};
+
+// The AI's answers, read-only, so signed-out visitors see what they'll be sending.
+function FillPreview({ fill }: { fill: Fill }) {
+  const rows = FILL_LABELS.filter(([k]) => fill[k]);
+  return (
+    <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-agent-tint-2 pt-4 text-ink">
+      {rows.map(([k, label]) => (
+        <div key={k} className="contents">
+          <dt className="font-medium text-agent-text">{label}</dt>
+          <dd className="break-words whitespace-pre-line">
+            {k === "ai" ? (AI_NAMES[fill.ai!] ?? fill.ai) : fill[k]}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
