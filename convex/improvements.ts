@@ -18,7 +18,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { event } from "../lib/event";
-import { postAsBot } from "./lib/bot";
+import { imageUrls, postAsBot } from "./lib/bot";
 import {
   ANSWER_MODEL,
   GLOBAL_DAILY_LIMIT,
@@ -143,6 +143,7 @@ export const answerContext = internalQuery({
     ]);
     const names = new Map<string, string>();
     const thread: string[] = [];
+    const images: string[] = [];
     for (const m of [root, ...replies]) {
       if (!m || m._id === r.replyMessageId) continue;
       if (!names.has(m.authorId)) {
@@ -155,7 +156,9 @@ export const answerContext = internalQuery({
         if (!run || run._id === id) continue;
         text = `[run #${run.number}, ${run.status}${run.prUrl ? `, ${run.prUrl}` : ""}] ${run.summary ?? run.error ?? ""}`;
       }
-      thread.push(`${names.get(m.authorId)}: ${text}`);
+      const urls = await imageUrls(ctx, m);
+      images.push(...urls);
+      thread.push(`${names.get(m.authorId)}: ${text}${urls.map((u) => ` [image: ${u}]`).join("")}`);
     }
     const openPr = (
       await ctx.db
@@ -169,6 +172,7 @@ export const answerContext = internalQuery({
       requester: requester?.name ?? "Someone",
       channel: channels.find((c) => c._id === r.channelId)?.name ?? "chat",
       thread: thread.slice(-40).join("\n\n"),
+      images: images.slice(-MAX_IMAGES),
       openPr: openPr
         ? `#${openPr.prNumber} "${openPr.title ?? openPr.request.slice(0, 80)}"`
         : null,
@@ -219,6 +223,7 @@ export const begin = internalAction({
       out = await answerWithTools(
         ctx,
         id,
+        c.images,
         `${ANSWER_PROMPT}${c.forced === "answer" ? '\n\nThe person wrote "!chat": answer only, with kind "answer".' : ""}`,
         [
           `About the event:\n${event.name}: ${event.tagline}\n${event.dateLong}, ${event.time}, at ${event.venue}, ${event.address}. ${event.size}. Organized by ${event.organizer.name}. Code: ${event.repoUrl}`,
@@ -232,6 +237,7 @@ export const begin = internalAction({
             : "",
           `It's now ${new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "full", timeStyle: "short" })} in San Francisco.`,
           `<thread>\n${c.thread}\n</thread>`,
+          c.images.length ? "The thread's images (the latest few) are attached below." : "",
           `${c.requester} wrote, in #${c.channel}:\n<message>\n${c.request}\n</message>`,
         ]
           .filter(Boolean)
@@ -258,9 +264,15 @@ export const begin = internalAction({
   },
 });
 
+// Images from the thread the answer model sees (the latest ones, if there are more).
+const MAX_IMAGES = 6;
+
+type ContentPart =
+  { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+
 type ChatMessage = {
   role: "system" | "user" | "assistant" | "tool";
-  content: string | null;
+  content: string | ContentPart[] | null;
   tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[];
   tool_call_id?: string;
 };
@@ -270,6 +282,7 @@ type ChatMessage = {
 async function answerWithTools(
   ctx: ActionCtx,
   id: Id<"improvements">,
+  images: string[],
   system: string,
   user: string,
 ) {
@@ -282,7 +295,15 @@ async function answerWithTools(
     }));
   const messages: ChatMessage[] = [
     { role: "system", content: system },
-    { role: "user", content: user },
+    {
+      role: "user",
+      content: images.length
+        ? [
+            { type: "text", text: user },
+            ...images.map((url) => ({ type: "image_url" as const, image_url: { url } })),
+          ]
+        : user,
+    },
   ];
   for (let round = 0; ; round++) {
     const last = round >= ANSWER_ROUNDS;

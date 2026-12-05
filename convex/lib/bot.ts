@@ -1,4 +1,4 @@
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { BOT_EMAIL } from "./improve";
 
@@ -74,4 +74,10 @@ export async function welcome(ctx: MutationCtx, profileId: Id<"profiles">) {
     channelId: general._id,
     body: `Welcome, ${p.name}${about}! Glad you’re joining us.`,
   });
+}
+
+// Public URLs of a message's attached images, so the bot and agents can look at them.
+export async function imageUrls(ctx: QueryCtx | MutationCtx, m: Doc<"messages">) {
+  const urls = await Promise.all((m.images ?? []).map((id) => ctx.storage.getUrl(id)));
+  return urls.filter((u): u is string => !!u);
 }
