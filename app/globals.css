@@ -49,6 +49,7 @@
   font-family: var(--font-serif);
   font-size: 1.0625rem;
   line-height: 1.65;
+  --list-gap: 0.3em;
 }
 .memo-prose > * + *,
 .memo-prose .ProseMirror > * + * {
@@ -81,7 +82,14 @@
   padding-left: 1.3em;
 }
 .memo-prose li + li {
-  margin-top: 0.3em;
+  margin-top: var(--list-gap);
+}
+/* Enter twice in a list ends it, so a run of bullets with a break in it is really two lists,
+   which the block spacing above would set a paragraph apart. Keep them reading as one list,
+   with the break as a small step. */
+.memo-prose > :is(ul, ol) + :is(ul, ol),
+.memo-prose .ProseMirror > :is(ul, ol) + :is(ul, ol) {
+  margin-top: calc(var(--list-gap) * 2.5);
 }
 .memo-prose li > p {
   margin: 0;
