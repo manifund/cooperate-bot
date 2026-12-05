@@ -18,47 +18,69 @@ import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { usePresence } from "@/lib/presence";
 
-// The channel the bubble opens. #site is where questions, bugs and requests for the site go.
-const SLUG = "site";
-const SEEN_KEY = "chat-dock-seen";
+// The bubble opens #site, where questions, bugs and requests for the site go, until you pick
+// another channel; the pick and when you last read each channel are kept in localStorage.
+const DEFAULT = "site";
+const CHANNEL_KEY = "chat-dock-channel";
+const seenKey = (slug: string) => `chat-dock-seen:${slug}`;
+const CHANGED = "chat-dock-change";
 
-// When #site was last read here, so the bubble can show a dot for anything newer.
-const readSeen = () => Number(localStorage.getItem(SEEN_KEY) ?? 0);
-function onSeen(changed: () => void) {
-  window.addEventListener(SEEN_KEY, changed);
+function store(key: string, value: string) {
+  localStorage.setItem(key, value);
+  window.dispatchEvent(new Event(CHANGED));
+}
+function onStore(changed: () => void) {
+  window.addEventListener(CHANGED, changed);
   window.addEventListener("storage", changed);
   return () => {
-    window.removeEventListener(SEEN_KEY, changed);
+    window.removeEventListener(CHANGED, changed);
     window.removeEventListener("storage", changed);
   };
 }
 
-// A round button in the bottom right of every page (except chat itself) that opens #site in a
-// panel, so a question, bug or idea can be sent without leaving the page you're on.
+// A round button in the bottom right of every page (except chat itself) that opens a channel in
+// a panel, so a question, bug or idea can be sent without leaving the page you're on.
 export function ChatDock() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const data = useQuery(api.chat.messages, { slug: SLUG });
+  const slug = useSyncExternalStore(
+    onStore,
+    () => localStorage.getItem(CHANNEL_KEY) ?? DEFAULT,
+    () => DEFAULT,
+  );
+  const data = useQuery(api.chat.messages, { slug });
   const latest = data?.messages.at(-1)?._creationTime ?? 0;
-  const seen = useSyncExternalStore(onSeen, readSeen, () => null);
+  const seen = useSyncExternalStore(
+    onStore,
+    () => Number(localStorage.getItem(seenKey(slug)) ?? 0),
+    () => null,
+  );
   useEffect(() => {
-    if (!open || !latest) return;
-    localStorage.setItem(SEEN_KEY, String(latest));
-    window.dispatchEvent(new Event(SEEN_KEY));
-  }, [open, latest]);
+    if (open && latest) store(seenKey(slug), String(latest));
+  }, [open, latest, slug]);
+  // A remembered channel that's since been removed falls back to #site.
+  useEffect(() => {
+    if (data === null && slug !== DEFAULT) store(CHANNEL_KEY, DEFAULT);
+  }, [data, slug]);
 
   if (pathname.startsWith("/chat") || data === null) return null;
   const unread = seen !== null && latest > seen;
 
   return (
     <>
-      {open && data && <Panel channel={data.channel} close={() => setOpen(false)} />}
+      {open && data && (
+        <Panel
+          channel={data.channel}
+          pick={(next) => store(CHANNEL_KEY, next)}
+          close={() => setOpen(false)}
+        />
+      )}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-label={open ? "Close chat" : `Open #${SLUG} chat`}
-        title={open ? "Close chat" : `Ask a question or report a bug in #${SLUG}`}
+        aria-label={open ? "Close chat" : `Open #${slug} chat`}
+        title={open ? "Close chat" : `Ask a question or report a bug in #${slug}`}
         className={`bg-ink fixed right-4 bottom-4 z-40 h-14 w-14 items-center justify-center rounded-full text-white shadow-[0_6px_20px_rgba(17,17,17,0.25)] transition-transform hover:scale-105 sm:right-6 sm:bottom-6 ${
           open ? "hidden sm:flex" : "flex"
         }`}
@@ -78,28 +100,39 @@ export function ChatDock() {
   );
 }
 
-function Panel({ channel, close }: { channel: Doc<"channels">; close: () => void }) {
+function Panel({
+  channel,
+  pick,
+  close,
+}: {
+  channel: Doc<"channels">;
+  pick: (slug: string) => void;
+  close: () => void;
+}) {
+  const slug = channel.slug;
+  const [picking, setPicking] = useState(false);
   const pathname = usePathname();
   const channels = useQuery(api.chat.channels);
-  const data = useQuery(api.chat.messages, { slug: SLUG });
+  const data = useQuery(api.chat.messages, { slug: slug });
   const me = useQuery(api.profiles.me);
   const mentionData = useMentionData(channels, me ?? undefined);
-  const presence = usePresence(`chat:${SLUG}`);
+  const presence = usePresence(`chat:${slug}`);
   const [thread, setThread] = useState<string | null>(null);
   const canPost = !!me?.canParticipate;
-  const threadHref = (id: string) => `/chat/${SLUG}/${id}`;
+  const threadHref = (id: string) => `/chat/${slug}/${id}`;
   const fromUrl = pathname === "/" ? undefined : `${window.location.origin}${pathname}`;
 
   // Escape backs out of a thread, then closes the panel, unless something else used it.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (thread) setThread(null);
+      if (picking) setPicking(false);
+      else if (thread) setThread(null);
       else close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [thread, close]);
+  }, [picking, thread, close]);
 
   return (
     <MentionsContext.Provider value={mentionData}>
@@ -121,18 +154,75 @@ function Panel({ channel, close }: { channel: Doc<"channels">; close: () => void
                 #{channel.name}
               </button>
             ) : (
-              <h2 className="min-w-0 truncate font-semibold">
-                <span aria-hidden className="text-muted font-normal">
-                  #{" "}
-                </span>
-                {channel.name}
-                <span className="text-muted ml-2 text-sm font-normal">
-                  questions, bugs, ideas, @bot
-                </span>
-              </h2>
+              <div className="relative min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setPicking((p) => !p)}
+                  aria-expanded={picking}
+                  aria-haspopup="listbox"
+                  title="Switch channel"
+                  className="hover:bg-surface -ml-1.5 flex min-w-0 items-center gap-1 rounded-lg px-1.5 py-1 font-semibold"
+                >
+                  <span aria-hidden className="text-muted font-normal">
+                    #
+                  </span>
+                  <span className="truncate">{channel.name}</span>
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 16 16"
+                    aria-hidden
+                    className="text-muted"
+                  >
+                    <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" />
+                  </svg>
+                </button>
+                {picking && (
+                  <button
+                    type="button"
+                    aria-label="Close channel list"
+                    tabIndex={-1}
+                    onClick={() => setPicking(false)}
+                    className="fixed inset-0 z-10 cursor-default"
+                  />
+                )}
+                {picking && (
+                  <ul
+                    role="listbox"
+                    aria-label="Channels"
+                    className="border-line absolute top-full left-0 z-20 mt-1 max-h-80 w-64 overflow-y-auto rounded-xl border bg-white py-1 shadow-[0_4px_16px_rgba(17,17,17,0.08)]"
+                  >
+                    {channels?.map((c) => (
+                      <li key={c._id} role="option" aria-selected={c._id === channel._id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            pick(c.slug);
+                            setThread(null);
+                            setPicking(false);
+                          }}
+                          className="hover:bg-agent-tint flex w-full items-baseline gap-1.5 px-3 py-1.5 text-left"
+                        >
+                          <span aria-hidden className="text-muted">
+                            #
+                          </span>
+                          <span className={c._id === channel._id ? "font-semibold" : ""}>
+                            {c.name}
+                          </span>
+                          {c.description && (
+                            <span className="text-muted min-w-0 truncate text-sm">
+                              {c.description}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             )}
             <Link
-              href={thread ? threadHref(thread) : `/chat/${SLUG}`}
+              href={thread ? threadHref(thread) : `/chat/${slug}`}
               onClick={close}
               title="Open in full chat"
               aria-label="Open in full chat"
@@ -171,7 +261,11 @@ function Panel({ channel, close }: { channel: Doc<"channels">; close: () => void
             <>
               <Scroller>
                 {data?.messages.length === 0 && (
-                  <Empty>Ask a question, report a bug, or ask @bot to change the site.</Empty>
+                  <Empty>
+                    {slug === "site"
+                      ? "Ask a question, report a bug, or ask @bot to change the site."
+                      : `Nothing in #${channel.name} yet.`}
+                  </Empty>
                 )}
                 <MessageList
                   messages={data?.messages ?? []}
@@ -180,6 +274,7 @@ function Panel({ channel, close }: { channel: Doc<"channels">; close: () => void
                 />
               </Scroller>
               <Composer
+                key={channel._id}
                 channelId={channel._id}
                 placeholder={`Message #${channel.name}`}
                 canPost={canPost}
