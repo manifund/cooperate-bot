@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
 import { Avatar } from "@/components/avatar";
@@ -48,9 +49,28 @@ type Mentions = {
   myId?: Id<"profiles">;
   myName?: string;
 };
-const MentionsContext = createContext<Mentions>({ people: [], channels: [], pattern: null });
+export const MentionsContext = createContext<Mentions>({
+  people: [],
+  channels: [],
+  pattern: null,
+});
 
-function useMentionData(channels?: Doc<"channels">[], me?: { profile?: Doc<"profiles"> | null }) {
+// Where thread links go. The full chat navigates to /chat/<channel>/<id>; the floating chat
+// opens threads in place instead, so it passes a function here.
+export const OpenThreadContext = createContext<((id: string) => void) | null>(null);
+function useThreadClick(id: string) {
+  const open = useContext(OpenThreadContext);
+  return (e: ReactMouseEvent) => {
+    if (!open || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    open(id);
+  };
+}
+
+export function useMentionData(
+  channels?: Doc<"channels">[],
+  me?: { profile?: Doc<"profiles"> | null },
+) {
   const attendees = useQuery(api.profiles.attendees);
   return useMemo<Mentions>(() => {
     const people: Suggestion[] = [
@@ -226,7 +246,7 @@ function ChannelTabs({ channels, slug }: { channels?: Doc<"channels">[]; slug: s
 
 // A column-reverse scroller starts at the bottom and stays there as messages arrive,
 // unless you've scrolled up to read.
-function Scroller({ children }: { children: ReactNode }) {
+export function Scroller({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain">
       <div className="px-2 pt-2 pb-4 sm:px-3">{children}</div>
@@ -234,11 +254,11 @@ function Scroller({ children }: { children: ReactNode }) {
   );
 }
 
-function Empty({ children }: { children: ReactNode }) {
+export function Empty({ children }: { children: ReactNode }) {
   return <p className="text-muted px-4 py-10 text-center sm:px-6">{children}</p>;
 }
 
-function MessageList({
+export function MessageList({
   messages,
   threadHref,
   openThread,
@@ -280,7 +300,7 @@ function MessageList({
   );
 }
 
-function MessageRow({
+export function MessageRow({
   m,
   grouped,
   open,
@@ -302,6 +322,7 @@ function MessageRow({
   const mine = !!myId && m.authorId === myId && !m.improvementId && !m.replyCount;
   const forMe = !mine && !!myName && !m.improvementId && mentions(m.body, myName);
   const canThread = !!threadHref && !!canReply && !m.replyCount;
+  const onThreadClick = useThreadClick(m._id);
   return (
     <div
       className={`group relative grid grid-cols-[36px_minmax(0,1fr)] gap-x-3 rounded-xl px-2 sm:px-3 ${
@@ -327,6 +348,7 @@ function MessageRow({
             {canThread && threadHref && (
               <Link
                 href={threadHref(m._id)}
+                onClick={onThreadClick}
                 className="text-muted ml-auto hidden text-xs no-underline pointer-coarse:inline"
               >
                 Reply
@@ -358,6 +380,7 @@ function MessageRow({
         {threadHref && !!m.replyCount && (
           <Link
             href={threadHref(m._id)}
+            onClick={onThreadClick}
             className="text-agent-text border-agent-tint-2 hover:bg-agent-tint mt-1.5 mb-0.5 inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-sm font-medium no-underline"
           >
             <ThreadIcon />
@@ -370,6 +393,7 @@ function MessageRow({
           {canThread && threadHref && (
             <Link
               href={threadHref(m._id)}
+              onClick={onThreadClick}
               aria-label={`Reply to ${name} in a thread`}
               className="text-muted hover:text-agent-text flex items-center gap-1.5 px-2 py-1 no-underline"
             >
@@ -553,9 +577,14 @@ function saveDraft(id: string, editor: Editor | null) {
   } catch {}
 }
 
+const pagePath = (url: string) => {
+  const { pathname, search } = new URL(url);
+  return pathname + search;
+};
+
 const isTouch = () => window.matchMedia("(pointer: coarse)").matches;
 
-function Composer({
+export function Composer({
   channelId,
   parentId,
   placeholder,
@@ -563,6 +592,7 @@ function Composer({
   signedIn,
   threadHref,
   presence,
+  fromUrl,
 }: {
   channelId: Id<"channels">;
   parentId?: Id<"messages">;
@@ -571,9 +601,13 @@ function Composer({
   signedIn: boolean;
   threadHref?: (id: string) => string;
   presence: Presence;
+  // The page the message is written from, offered as context (the floating chat sets it).
+  fromUrl?: string;
 }) {
   const send = useMutation(api.chat.send);
   const router = useRouter();
+  const openThread = useContext(OpenThreadContext);
+  const [withFrom, setWithFrom] = useState(true);
   const editor = useRef<Editor | null>(null);
   const draftId = parentId ?? channelId;
   const [initial] = useState(() => draftContent(readDraft(draftId)));
@@ -713,7 +747,8 @@ function Composer({
   async function submit() {
     const ed = editor.current;
     if (!canSend || !ed) return;
-    const text = body.trim();
+    const from = fromUrl && withFrom ? fromUrl : null;
+    const text = from ? `${body.trim()}\n\nSent from ${from}`.trim() : body.trim();
     const doc = ed.getJSON();
     const sending = attached;
     const images = sending.flatMap((a) => (a.uploaded ? [a.uploaded.storageId] : []));
@@ -729,7 +764,10 @@ function Composer({
       });
       sending.forEach((a) => URL.revokeObjectURL(a.preview));
       // The bot answers in the message's thread, so open it.
-      if (id && threadHref && mentionsBot(text)) router.push(threadHref(id));
+      if (id && mentionsBot(text)) {
+        if (openThread) openThread(id);
+        else if (threadHref) router.push(threadHref(id));
+      }
     } catch (e) {
       editor.current?.commands.setContent(doc, { emitUpdate: true });
       setAttached(sending);
@@ -818,6 +856,24 @@ function Composer({
         </ul>
       )}
       {typing}
+      {fromUrl && withFrom && (
+        <p className="text-muted flex items-center gap-1.5 px-1 pb-1.5 text-xs">
+          <span className="min-w-0 truncate">
+            Adds “Sent from <span className="text-ink">{pagePath(fromUrl)}</span>”
+          </span>
+          <button
+            type="button"
+            onClick={() => setWithFrom(false)}
+            aria-label="Don’t add this page"
+            title="Don’t add this page"
+            className="hover:text-ink hover:bg-surface -my-1 rounded p-1"
+          >
+            <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden>
+              <path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" strokeWidth="2" />
+            </svg>
+          </button>
+        </p>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();

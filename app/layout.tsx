@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Literata } from "next/font/google";
 import type { ReactNode } from "react";
+import { ChatDock } from "@/components/chat-dock";
 import { RsvpBar } from "@/components/rsvp-bar";
 import { TopBar } from "@/components/top-bar";
 import { event } from "@/lib/event";
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <TopBar />
           <RsvpBar />
           {children}
+          <ChatDock />
         </Providers>
       </body>
     </html>
