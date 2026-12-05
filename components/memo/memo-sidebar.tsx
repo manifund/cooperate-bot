@@ -32,7 +32,10 @@ export function MemoSidebar({ current, variant }: { current?: string; variant: "
             active ? "bg-surface font-bold" : ""
           } ${mirror ? "text-muted" : ""}`}
         >
-          <span>{mirror ? `↳ mirror: ${m.title}` : memoLabel(m, variant === "doc")}</span>
+          <span>
+            {memoLabel(m, variant === "doc")}
+            {mirror && <span className="ml-1.5 font-mono text-xs">(mirror)</span>}
+          </span>
           {m.draft && active && (
             <span className="text-agent-text text-sm font-normal">editing</span>
           )}

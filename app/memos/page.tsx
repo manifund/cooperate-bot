@@ -2,65 +2,145 @@
 
 import Link from "next/link";
 import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { Avatar } from "@/components/avatar";
+import {
+  CommentIcon,
+  DocIcon,
+  HomeIcon,
+  MirrorIcon,
+  PersonPlusIcon,
+  PlusIcon,
+  StubIcon,
+  WordsIcon,
+} from "@/components/icons";
 import { memoHref, memoLabel } from "@/components/memo/memo-sidebar";
 import { api } from "@/convex/_generated/api";
+
+type Memo = FunctionReturnType<typeof api.memos.list>[number];
+
+// Seeded stubs and mirrors open with the same boilerplate; skip it in previews.
+const excerptOf = (text: string) =>
+  text
+    .replace(/^Stub\.\s*(Claim this memo by editing it\.)?\s*/, "")
+    .replace(/^Summary for discussion\.\s*(Read the full post at the link above[^.]*\.)?\s*/, "");
+
+const kindOf = (m: Memo) =>
+  m.home
+    ? "home"
+    : m.number === undefined && m.sourceUrl
+      ? "mirror"
+      : m.author && !m.author.bot
+        ? "memo"
+        : "stub";
+
+const ICONS = { home: HomeIcon, mirror: MirrorIcon, memo: DocIcon, stub: StubIcon };
 
 export default function Memos() {
   const memos = useQuery(api.memos.list);
   const me = useQuery(api.profiles.me);
   return (
-    <main className="mx-auto max-w-4xl px-5 py-12 sm:px-8">
-      <div className="flex flex-wrap items-end gap-4">
-        <div>
-          <h1 className="text-5xl font-black tracking-[-0.04em]">Memos</h1>
-          <p className="text-muted mt-3 max-w-xl">
-            Each session starts with silent reading of one of these. Anyone can read; accepted
-            attendees can edit, comment and react.
-          </p>
+    <main className="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
+      <header className="flex items-center gap-4">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-4xl font-black tracking-[-0.04em] sm:text-5xl">Memos</h1>
+          {memos && <span className="text-muted font-mono text-base">{memos.length}</span>}
         </div>
         {me?.canParticipate && (
           <Link
             href="/memos/new"
-            className="border-ink ml-auto rounded-lg border-[1.5px] border-dashed px-4 py-2.5 font-medium no-underline"
+            className="bg-ink ml-auto flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold text-white no-underline hover:text-white hover:opacity-85"
           >
-            + New memo
+            <PlusIcon size={15} />
+            New memo
           </Link>
         )}
-      </div>
-      <ul className="divide-line border-line mt-10 divide-y border-y">
+      </header>
+
+      <ul className="mt-10 flex flex-col">
         {memos?.map((m) => (
-          <li key={m._id}>
-            <Link href={memoHref(m)} className="group hover:text-ink block py-5 no-underline">
-              <h2 className="group-hover:text-agent text-xl font-bold">
-                {m.number === undefined && m.sourceUrl ? `↳ mirror: ${m.title}` : memoLabel(m)}
-                {m.draft && <span className="text-agent-text ml-2 text-sm font-normal">draft</span>}
-              </h2>
-              <p className="text-muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                {m.sourceAuthor ? (
-                  <span>Summary of {m.sourceAuthor}’s post</span>
-                ) : m.author && !m.author.bot ? (
-                  <span className="flex items-center gap-1.5">
-                    <Avatar name={m.author.name} image={m.author.image} size={18} />
-                    {m.author.name}
-                  </span>
-                ) : m.home ? (
-                  <span>The homepage</span>
-                ) : (
-                  <span>Open for an author</span>
-                )}
-                <span>{m.words} words</span>
-                <span>{m.commentCount === 1 ? "1 comment" : `${m.commentCount} comments`}</span>
-              </p>
-              {m.excerpt && (
-                <p className="text-muted mt-2 line-clamp-2 font-serif text-[1.05rem]">
-                  {m.excerpt}
-                </p>
-              )}
-            </Link>
-          </li>
+          <Row key={m._id} m={m} />
         ))}
       </ul>
     </main>
+  );
+}
+
+function Row({ m }: { m: Memo }) {
+  const kind = kindOf(m);
+  const Glyph = ICONS[kind];
+  const excerpt = m.excerpt && excerptOf(m.excerpt);
+  return (
+    <li className="border-line border-t first:border-t-0">
+      <Link
+        href={memoHref(m)}
+        className="group hover:bg-surface-2 -mx-3 flex gap-4 rounded-xl px-3 py-5 no-underline hover:text-inherit"
+      >
+        <span
+          className={`mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg ${
+            kind === "home" ? "bg-ink text-white" : "bg-surface text-muted group-hover:text-ink"
+          }`}
+        >
+          <Glyph size={18} />
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <h2 className="flex flex-wrap items-baseline gap-x-2 text-lg leading-snug font-bold tracking-[-0.01em]">
+            <span className="group-hover:text-agent">{memoLabel(m)}</span>
+            {kind === "mirror" && (
+              <span className="text-muted font-mono text-xs font-normal tracking-wide">
+                (mirror)
+              </span>
+            )}
+            {m.draft && (
+              <span className="bg-agent-tint text-agent-text rounded px-1.5 py-0.5 font-mono text-[11px] font-normal tracking-wide uppercase">
+                draft
+              </span>
+            )}
+          </h2>
+
+          {excerpt && (
+            <p className="text-muted mt-1.5 line-clamp-2 font-serif text-[0.95rem] leading-relaxed">
+              {excerpt}
+            </p>
+          )}
+
+          <p className="text-muted mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+            <Byline m={m} kind={kind} />
+            <span className="flex items-center gap-1.5">
+              <WordsIcon size={14} />
+              {m.words} words
+            </span>
+            <span
+              className="flex items-center gap-1.5"
+              title={m.commentCount === 1 ? "1 comment" : `${m.commentCount} comments`}
+            >
+              <CommentIcon size={14} />
+              {m.commentCount}
+            </span>
+          </p>
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+function Byline({ m, kind }: { m: Memo; kind: ReturnType<typeof kindOf> }) {
+  if (m.sourceAuthor) return <span>Summary of {m.sourceAuthor}’s post</span>;
+  if (kind === "memo" && m.author)
+    return (
+      <span className="text-ink flex items-center gap-1.5">
+        <Avatar name={m.author.name} image={m.author.image} size={16} />
+        {m.author.name}
+      </span>
+    );
+  if (kind === "home") return <span>The homepage</span>;
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="text-human">
+        <PersonPlusIcon size={14} />
+      </span>
+      Open for an author
+    </span>
   );
 }
