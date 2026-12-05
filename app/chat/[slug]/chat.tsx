@@ -763,8 +763,8 @@ export function Composer({
         ...(images.length ? { images } : {}),
       });
       sending.forEach((a) => URL.revokeObjectURL(a.preview));
-      // The bot answers in the message's thread, so open it.
-      if (id && mentionsBot(text)) {
+      // The bot answers in the message's thread, so open it. A reply is already in its thread.
+      if (id && !parentId && mentionsBot(text)) {
         if (openThread) openThread(id);
         else if (threadHref) router.push(threadHref(id));
       }
