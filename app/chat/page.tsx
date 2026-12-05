@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function ChatIndex() {
-  redirect("/chat/general");
+  redirect("/chat/site");
 }
