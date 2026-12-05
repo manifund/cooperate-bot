@@ -65,13 +65,15 @@ export default defineSchema({
     .index("by_status", ["status"]),
 
   // A memo is a Tiptap document anyone accepted can edit, like a shared doc.
-  // The homepage is itself a memo (home: true, number 0).
+  // The homepage is itself a memo (home: true, number 0), and so are other site pages
+  // (page: "schedule" is /schedule). Only organizers edit those.
   memos: defineTable({
     title: v.string(),
     slug: v.optional(v.string()),
     number: v.optional(v.number()), // 0, 1, 2… in the sidebar; mirrors have none
     status: v.optional(v.union(v.literal("draft"), v.literal("published"))), // unset = published
     home: v.optional(v.boolean()),
+    page: v.optional(v.string()),
     authorId: v.id("profiles"),
     body: v.string(), // Tiptap JSON
     text: v.string(), // plain text, for previews and LLMs

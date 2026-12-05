@@ -14,6 +14,8 @@ import type { DataModel, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { getViewer, requireParticipant } from "./lib/viewer";
 import { CommentMark } from "../components/memo/comment-mark";
+import { ScheduleNode } from "../components/memo/schedule-node";
+import { isSitePage } from "../lib/memo-path";
 
 export const memoSync = new ProsemirrorSync<Id<"memos">>(components.prosemirrorSync);
 
@@ -27,8 +29,8 @@ async function memoOrThrow(ctx: QueryCtx, id: string) {
 async function checkWrite(ctx: MutationCtx, id: string) {
   await requireParticipant(ctx);
   const memo = await memoOrThrow(ctx, id);
-  if (memo.home && !(await getViewer(ctx))?.isAdmin)
-    throw new ConvexError("Only organizers can edit the homepage.");
+  if (isSitePage(memo) && !(await getViewer(ctx))?.isAdmin)
+    throw new ConvexError("Only organizers can edit this page.");
 }
 
 export const { getSnapshot, submitSnapshot, latestVersion, getSteps, submitSteps } =
@@ -86,7 +88,7 @@ export async function deleteSyncDoc(ctx: MutationCtx, memoId: Id<"memos">) {
 }
 
 // The editor's schema (components/memo/editor.tsx), for edits made on the server.
-const schema = getSchema([StarterKit, Image, CommentMark]);
+const schema = getSchema([StarterKit, Image, CommentMark, ScheduleNode]);
 
 // Server-side edits (agents) go in as steps, so they merge with whatever people are typing
 // and reach open editors. Then the stored copy is refreshed, since no client snapshots it.

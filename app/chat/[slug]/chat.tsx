@@ -343,7 +343,11 @@ export function MessageRow({
       <div className="min-w-0">
         {!grouped && (
           <p className="flex items-baseline gap-2 leading-tight">
-            <span className={`font-semibold ${agent ? "text-agent-text" : ""}`}>{name}</span>
+            <span
+              className={`font-semibold ${agent ? "text-agent-text" : ""} ${bot ? "font-bot" : ""}`}
+            >
+              {name}
+            </span>
             <time className="text-muted text-xs">{clock(m._creationTime)}</time>
             {canThread && threadHref && (
               <Link
@@ -371,7 +375,9 @@ export function MessageRow({
           <BotCardById id={m.improvementId} />
         ) : (
           m.body && (
-            <div className="chat-prose mt-0.5 max-w-[72ch] font-serif text-[13.5px] leading-[1.55] break-words">
+            <div
+              className={`chat-prose mt-0.5 max-w-[72ch] ${bot ? "font-bot" : "font-serif"} text-[13.5px] leading-[1.55] break-words`}
+            >
               <ChatText text={m.body} pattern={pattern} myName={myName} />
             </div>
           )

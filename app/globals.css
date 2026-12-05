@@ -23,6 +23,7 @@
   --font-sans: var(--font-geist), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-serif: var(--font-literata), Georgia, serif;
+  --font-bot: var(--font-chakra-petch), system-ui, sans-serif;
 }
 
 @layer base {
@@ -49,6 +50,7 @@
   font-family: var(--font-serif);
   font-size: 1.0625rem;
   line-height: 1.65;
+  --list-gap: 0.3em;
 }
 .memo-prose > * + *,
 .memo-prose .ProseMirror > * + * {
@@ -81,7 +83,14 @@
   padding-left: 1.3em;
 }
 .memo-prose li + li {
-  margin-top: 0.3em;
+  margin-top: var(--list-gap);
+}
+/* Enter twice in a list ends it, so a run of bullets with a break in it is really two lists,
+   which the block spacing above would set a paragraph apart. Keep them reading as one list,
+   with the break as a small step. */
+.memo-prose > :is(ul, ol) + :is(ul, ol),
+.memo-prose .ProseMirror > :is(ul, ol) + :is(ul, ol) {
+  margin-top: calc(var(--list-gap) * 2.5);
 }
 .memo-prose li > p {
   margin: 0;
@@ -111,6 +120,19 @@
   float: left;
   height: 0;
   pointer-events: none;
+}
+/* The Schedule memo's live block (components/memo/schedule-widget.tsx) opts out of prose. */
+.memo-prose .schedule-view a {
+  color: inherit;
+  text-decoration: none;
+}
+.memo-prose .schedule-view ul,
+.memo-prose .schedule-view ol {
+  list-style: none;
+  padding-left: 0;
+}
+.memo-prose .schedule-view li + li {
+  margin-top: 0;
 }
 /* Inline comment anchors: the memo page adds a pink highlight rule per open thread. */
 .comment-anchor {

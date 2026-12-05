@@ -9,7 +9,8 @@ import { Avatar } from "@/components/avatar";
 import { HereNow } from "@/components/here-now";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { event } from "@/lib/event";
+import { isSitePage } from "@/lib/memo-path";
+import { slotOf } from "@/lib/schedule";
 import { usePresence, type Crowd } from "@/lib/presence";
 import type { Comment } from "./comments";
 import { MemoEditor, type SaveStatus, type Selection } from "./editor";
@@ -28,7 +29,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
   const addComment = useMutation(api.memos.comment);
 
   const canParticipate = !!me?.canParticipate;
-  const canEditBody = canParticipate && (!memo.home || !!me?.isAdmin);
+  const canEditBody = canParticipate && (!isSitePage(memo) || !!me?.isAdmin);
   const myProfileId = me?.profile?._id;
 
   const editorRef = useRef<Editor | null>(null);
@@ -233,6 +234,13 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             </div>
           )}
           {editorEl}
+          {me?.isAdmin && (
+            <p className="text-muted mt-6 text-base">
+              <Link href={`/memos/${memo.slug}`} className="text-ink underline">
+                Edit this page
+              </Link>
+            </p>
+          )}
           <PublicNote />
           <section aria-label="Comments" className="mt-6">
             {commentsList("general")}
@@ -504,7 +512,8 @@ function Byline({ memo }: { memo: MemoDoc }) {
     hour: "numeric",
     minute: "2-digit",
   });
-  const session = event.sessions.find((s) => s.memo === memo.slug);
+  const memos = useQuery(api.memos.list);
+  const session = memos && slotOf(memos, memo.slug);
   const parts: ReactNode[] = [];
   if (memo.sourceUrl)
     parts.push(
@@ -581,7 +590,7 @@ function DeleteMemo({
 }) {
   const remove = useMutation(api.memos.remove);
   const router = useRouter();
-  if (memo.home || !(isAdmin || (myProfileId && memo.authorId === myProfileId))) return null;
+  if (isSitePage(memo) || !(isAdmin || (myProfileId && memo.authorId === myProfileId))) return null;
   return (
     <button
       onClick={async () => {
