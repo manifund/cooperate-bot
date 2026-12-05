@@ -10,13 +10,20 @@
 
 import type * as auth from "../auth.js";
 import type * as chat from "../chat.js";
+import type * as crons from "../crons.js";
 import type * as http from "../http.js";
+import type * as improvements from "../improvements.js";
+import type * as lib_bot from "../lib/bot.js";
 import type * as lib_email from "../lib/email.js";
+import type * as lib_improve from "../lib/improve.js";
+import type * as lib_improveLogs from "../lib/improveLogs.js";
 import type * as lib_profiles from "../lib/profiles.js";
 import type * as lib_viewer from "../lib/viewer.js";
 import type * as memos from "../memos.js";
 import type * as profiles from "../profiles.js";
+import type * as runner from "../runner.js";
 import type * as seed from "../seed.js";
+import type * as server from "../server.js";
 
 import type {
   ApiFromModules,
@@ -27,13 +34,20 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   chat: typeof chat;
+  crons: typeof crons;
   http: typeof http;
+  improvements: typeof improvements;
+  "lib/bot": typeof lib_bot;
   "lib/email": typeof lib_email;
+  "lib/improve": typeof lib_improve;
+  "lib/improveLogs": typeof lib_improveLogs;
   "lib/profiles": typeof lib_profiles;
   "lib/viewer": typeof lib_viewer;
   memos: typeof memos;
   profiles: typeof profiles;
+  runner: typeof runner;
   seed: typeof seed;
+  server: typeof server;
 }>;
 
 /**

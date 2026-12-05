@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
-import type { Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
+import { ensureBot } from "./lib/bot";
 
 // Run once per deployment: `bunx convex run seed:all`. Safe to re-run; it skips
 // anything that already exists.
@@ -15,6 +15,12 @@ const CHANNELS = [
     slug: "logistics",
     name: "logistics",
     description: "Getting to Mox, schedule changes, and day-of questions.",
+  },
+  {
+    slug: "site",
+    name: "site",
+    description:
+      "Ask @bot to fix or change this site (it works in every channel). Changes it ships are announced here.",
   },
 ];
 
@@ -192,21 +198,6 @@ function plainText(nodes: JSONContent[]): string {
   return nodes.map(walk).join("\n");
 }
 
-async function botProfile(ctx: MutationCtx): Promise<Id<"profiles">> {
-  const email = "bot@cooperate.bot";
-  const existing = await ctx.db
-    .query("profiles")
-    .withIndex("by_email", (q) => q.eq("email", email))
-    .unique();
-  if (existing) return existing._id;
-  return await ctx.db.insert("profiles", {
-    email,
-    name: "cooperate.bot",
-    status: "accepted",
-    bot: true,
-  });
-}
-
 export const all = internalMutation({
   args: {},
   handler: async (ctx) => {
@@ -219,7 +210,7 @@ export const all = internalMutation({
       else await ctx.db.insert("channels", { ...c, order: i });
     }
 
-    const bot = await botProfile(ctx);
+    const bot = await ensureBot(ctx);
     const existing = await ctx.db.query("memos").collect();
     // Match on slug, or on title (ignoring curly quotes) for rows seeded before slugs.
     const norm = (t: string) => t.replace(/[‘’]/g, "'");
