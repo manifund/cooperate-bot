@@ -12,6 +12,7 @@ import { api } from "@/convex/_generated/api";
 import type { Cursor } from "@/lib/presence";
 import { imageFiles, uploadError, useUploadImage } from "@/lib/upload-image";
 import { CommentMark } from "./comment-mark";
+import { JoinLists } from "./join-lists";
 import { ScheduleWidget } from "./schedule-widget";
 import { PresenceCursors, setRemoteCursors, type RemoteCursor } from "./presence-cursors";
 
@@ -94,6 +95,7 @@ function Body({
       }),
       Placeholder.configure({ placeholder: "Start writing your memo…" }),
       CommentMark,
+      JoinLists,
       ScheduleWidget,
       PresenceCursors,
       Image.configure({ HTMLAttributes: { loading: "lazy" } }),

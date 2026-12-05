@@ -85,12 +85,12 @@
 .memo-prose li + li {
   margin-top: var(--list-gap);
 }
-/* Enter twice in a list ends it, so a run of bullets with a break in it is really two lists,
-   which the block spacing above would set a paragraph apart. Keep them reading as one list,
-   with the break as a small step. */
+/* Enter twice in a list ends it, so a run of bullets with a break in it can be two lists, which
+   the block spacing above would set a paragraph apart. The editor joins them again when the break
+   is deleted (components/memo/join-lists.ts); any still split read as one list. */
 .memo-prose > :is(ul, ol) + :is(ul, ol),
 .memo-prose .ProseMirror > :is(ul, ol) + :is(ul, ol) {
-  margin-top: calc(var(--list-gap) * 2.5);
+  margin-top: var(--list-gap);
 }
 .memo-prose li > p {
   margin: 0;
