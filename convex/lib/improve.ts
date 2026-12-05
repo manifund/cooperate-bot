@@ -14,7 +14,9 @@ export const MERGE_POLICY: "review" | "automerge" | "classify" = "classify";
 export const BACKEND_AUTOMERGES_PER_DAY = 5;
 
 export const REPO = "manifund/cooperate-bot";
-export const SANDBOX_ROOT = "/vercel/sandbox"; // where Vercel Sandbox clones the repo
+// Where Vercel Sandbox clones a git source: /vercel/<repo name>, not the default cwd
+// (/vercel/sandbox), which doesn't exist then. just-write uses /vercel/just-write the same way.
+export const SANDBOX_ROOT = "/vercel/cooperate-bot";
 export const AGENT_MODEL = "anthropic/claude-opus-5.5"; // OpenRouter slug, for code runs
 export const ANSWER_MODEL = "anthropic/claude-opus-5.5"; // answers questions in chat
 export const MERGE_REVIEW_MODEL = "anthropic/claude-opus-5.5";

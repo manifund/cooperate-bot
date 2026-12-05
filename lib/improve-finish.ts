@@ -14,6 +14,7 @@ import {
   MERGE_POLICY,
   MERGE_REVIEW_MODEL,
   REPO,
+  SANDBOX_ROOT,
   SENSITIVE_PATHS,
   modelLabel,
   previewUrlFor,
@@ -295,7 +296,7 @@ async function readChanges(
 async function readCapped(sandbox: Sandbox, path: string, max: number, timeLimit: AbortSignal) {
   const controller = new AbortController();
   const stream = await sandbox.readFile(
-    { path },
+    { path: `${SANDBOX_ROOT}/${path}` },
     { signal: AbortSignal.any([controller.signal, timeLimit]) },
   );
   if (!stream) throw new Error(`Couldn’t read ${path} from the sandbox.`);
