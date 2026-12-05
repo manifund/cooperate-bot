@@ -33,7 +33,8 @@ import { publicProfile } from "./lib/profiles";
 import { requireAdmin } from "./lib/viewer";
 
 const DAY = 24 * 60 * 60 * 1000;
-const SITE = process.env.SITE_URL ?? "https://cooperate.bot";
+// Public links always point at the live site: SITE_URL on the shared deployment can be localhost.
+const SITE = "https://cooperate.bot";
 
 const going = (r: Doc<"improvements">) => r.status === "queued" || r.status === "running";
 
