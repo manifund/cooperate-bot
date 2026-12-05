@@ -37,6 +37,8 @@ function block(n: JSONContent, indent: string): string {
       return "```\n" + inline(n.content) + "\n```";
     case "horizontalRule":
       return "---";
+    case "image":
+      return image(n);
     default:
       return inline(n.content);
   }
@@ -46,6 +48,7 @@ function inline(nodes: JSONContent[] | undefined): string {
   return (nodes ?? [])
     .map((n) => {
       if (n.type === "hardBreak") return "  \n";
+      if (n.type === "image") return image(n);
       let t = n.text ?? "";
       for (const m of n.marks ?? []) {
         if (m.type === "bold") t = `**${t}**`;
@@ -57,4 +60,9 @@ function inline(nodes: JSONContent[] | undefined): string {
       return t;
     })
     .join("");
+}
+
+function image(n: JSONContent) {
+  const alt = String(n.attrs?.alt ?? "").replace(/[[\]]/g, "");
+  return `![${alt}](${n.attrs?.src ?? ""})`;
 }

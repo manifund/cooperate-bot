@@ -19,6 +19,7 @@ import { BotCardById } from "@/components/bot-card";
 import { ChatText, mentionPattern, mentions } from "@/components/chat-text";
 import { Logo } from "@/components/logo";
 import { api } from "@/convex/_generated/api";
+import { imageFiles, uploadError, useUploadImage, type Uploaded } from "@/lib/upload-image";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 
@@ -323,10 +324,13 @@ function MessageRow({
         {m.improvementId ? (
           <BotCardById id={m.improvementId} />
         ) : (
-          <p className="mt-0.5 max-w-[72ch] font-serif text-[1.0625rem] leading-[1.55] break-words whitespace-pre-wrap">
-            <ChatText text={m.body} pattern={pattern} myName={myName} />
-          </p>
+          m.body && (
+            <p className="mt-0.5 max-w-[72ch] font-serif text-[1.0625rem] leading-[1.55] break-words whitespace-pre-wrap">
+              <ChatText text={m.body} pattern={pattern} myName={myName} />
+            </p>
+          )
         )}
+        {m.imageUrls.length > 0 && <MessageImages urls={m.imageUrls} />}
         {threadHref && !!m.replyCount && (
           <Link
             href={threadHref(m._id)}
@@ -362,6 +366,33 @@ function MessageRow({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// Attached images, each opening full size in a new tab.
+function MessageImages({ urls }: { urls: string[] }) {
+  return (
+    <div className="mt-1.5 mb-0.5 flex flex-wrap gap-2">
+      {urls.map((url) => (
+        <a
+          key={url}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="border-line block overflow-hidden rounded-xl border bg-white"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- Convex storage URLs, any size */}
+          <img
+            src={url}
+            alt=""
+            loading="lazy"
+            className={`block w-auto object-contain ${
+              urls.length === 1 ? "max-h-80 max-w-full sm:max-w-[min(100%,28rem)]" : "h-36 max-w-60"
+            }`}
+          />
+        </a>
+      ))}
     </div>
   );
 }
@@ -518,7 +549,13 @@ function Composer({
   const [picked, setPicked] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attached, setAttached] = useState<Attachment[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const uploadImage = useUploadImage();
   const { people, channels } = useContext(MentionsContext);
+  const uploading = attached.some((a) => !a.uploaded);
+  const canSend = (!!body.trim() || attached.length > 0) && !uploading;
 
   const token = activeToken(body, caret);
   const options =
@@ -582,18 +619,57 @@ function Composer({
     });
   }
 
+  // Uploads images as soon as they're pasted, dropped or picked; the message sends once they're up.
+  function attach(files: File[]) {
+    const room = MAX_ATTACHMENTS - attached.length;
+    if (files.length > room) setError(`Attach up to ${MAX_ATTACHMENTS} images at a time.`);
+    else setError(null);
+    for (const file of files.slice(0, Math.max(0, room))) {
+      const key = `${Date.now()}-${Math.random()}`;
+      const preview = URL.createObjectURL(file);
+      setAttached((xs) => [...xs, { key, preview }]);
+      uploadImage(file).then(
+        (uploaded) => setAttached((xs) => xs.map((a) => (a.key === key ? { ...a, uploaded } : a))),
+        (e) => {
+          URL.revokeObjectURL(preview);
+          setAttached((xs) => xs.filter((a) => a.key !== key));
+          setError(uploadError(e));
+        },
+      );
+    }
+    box.current?.focus();
+  }
+
+  function detach(key: string) {
+    setAttached((xs) => {
+      const gone = xs.find((a) => a.key === key);
+      if (gone) URL.revokeObjectURL(gone.preview);
+      return xs.filter((a) => a.key !== key);
+    });
+  }
+
   async function submit() {
     const text = body.trim();
-    if (!text) return;
+    if (!canSend) return;
+    const sending = attached;
+    const images = sending.flatMap((a) => (a.uploaded ? [a.uploaded.storageId] : []));
     update("");
+    setAttached([]);
     setError(null);
     requestAnimationFrame(resize);
     try {
-      const id = await send({ channelId, body: text, parentId });
+      const id = await send({
+        channelId,
+        body: text,
+        parentId,
+        ...(images.length ? { images } : {}),
+      });
+      sending.forEach((a) => URL.revokeObjectURL(a.preview));
       // The bot answers in the message's thread, so open it.
       if (id && threadHref && mentionsBot(text)) router.push(threadHref(id));
     } catch (e) {
       update(text);
+      setAttached(sending);
       setError(e instanceof ConvexError ? String(e.data) : "Your message didn't send. Try again.");
     }
   }
@@ -669,61 +745,160 @@ function Composer({
           e.preventDefault();
           void submit();
         }}
-        className="border-line focus-within:border-agent flex items-end gap-2 rounded-2xl border bg-white py-1.5 pr-1.5 pl-4 shadow-[0_1px_2px_rgba(17,17,17,0.04)]"
+        onDragOver={(e) => {
+          if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+        }}
+        onDrop={(e) => {
+          setDragging(false);
+          const files = imageFiles(e.dataTransfer);
+          if (!files.length) return;
+          e.preventDefault();
+          attach(files);
+        }}
+        className={`focus-within:border-agent rounded-2xl border bg-white shadow-[0_1px_2px_rgba(17,17,17,0.04)] ${
+          dragging ? "border-agent bg-agent-tint" : "border-line"
+        }`}
       >
-        <textarea
-          ref={box}
-          value={body}
-          onChange={(e) => {
-            update(e.target.value);
-            setCaret(e.target.selectionStart);
-            setPicked(0);
-            resize();
-          }}
-          onKeyDown={onKeyDown}
-          onSelect={syncCaret}
-          onBlur={() => setDismissed(token?.start ?? null)}
-          onFocus={() => setDismissed(null)}
-          rows={1}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          role="combobox"
-          aria-expanded={open}
-          aria-autocomplete="list"
-          aria-controls={open ? `suggest-${draftId}` : undefined}
-          aria-activedescendant={open ? `suggest-${draftId}-${active}` : undefined}
-          className="max-h-[200px] min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base leading-6 focus:outline-none focus-visible:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={!body.trim()}
-          aria-label="Send"
-          className="bg-ink hover:bg-agent disabled:bg-surface disabled:text-muted flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white transition-colors"
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-            <path
-              d="M8 13V3M3.5 7.5 8 3l4.5 4.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+        {attached.length > 0 && (
+          <ul aria-label="Attached images" className="flex flex-wrap gap-2 px-3 pt-3">
+            {attached.map((a) => (
+              <li key={a.key} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a local preview */}
+                <img
+                  src={a.preview}
+                  alt=""
+                  className={`border-line h-16 w-16 rounded-lg border object-cover ${
+                    a.uploaded ? "" : "opacity-50"
+                  }`}
+                />
+                {!a.uploaded && (
+                  <span className="text-muted absolute inset-0 flex items-center justify-center text-[11px] font-medium">
+                    Uploading…
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => detach(a.key)}
+                  aria-label="Remove image"
+                  className="bg-ink absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full text-white shadow"
+                >
+                  <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden>
+                    <path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" strokeWidth="2.25" />
+                  </svg>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex items-end gap-1 py-1.5 pr-1.5 pl-1.5">
+          <button
+            type="button"
+            onClick={() => picker.current?.click()}
+            aria-label="Attach images"
+            title="Attach images (or paste or drop them here)"
+            className="text-muted hover:text-ink hover:bg-surface flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+          >
+            <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden>
+              <rect
+                x="2.75"
+                y="3.75"
+                width="14.5"
+                height="12.5"
+                rx="2"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              />
+              <circle cx="7.25" cy="8" r="1.5" fill="currentColor" />
+              <path
+                d="m3.5 14.5 4.25-4 3 2.75 2.5-2.25 3.5 3.25"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (files.length) attach(files);
+            }}
+          />
+          <textarea
+            ref={box}
+            value={body}
+            onChange={(e) => {
+              update(e.target.value);
+              setCaret(e.target.selectionStart);
+              setPicked(0);
+              resize();
+            }}
+            onKeyDown={onKeyDown}
+            onPaste={(e) => {
+              const files = imageFiles(e.clipboardData);
+              if (!files.length) return;
+              e.preventDefault();
+              attach(files);
+            }}
+            onSelect={syncCaret}
+            onBlur={() => setDismissed(token?.start ?? null)}
+            onFocus={() => setDismissed(null)}
+            rows={1}
+            placeholder={placeholder}
+            aria-label={placeholder}
+            role="combobox"
+            aria-expanded={open}
+            aria-autocomplete="list"
+            aria-controls={open ? `suggest-${draftId}` : undefined}
+            aria-activedescendant={open ? `suggest-${draftId}-${active}` : undefined}
+            className="max-h-[200px] min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-base leading-6 focus:outline-none focus-visible:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!canSend}
+            aria-label="Send"
+            className="bg-ink hover:bg-agent disabled:bg-surface disabled:text-muted flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white transition-colors"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+              <path
+                d="M8 13V3M3.5 7.5 8 3l4.5 4.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
       </form>
       {error ? (
         <p className="text-reject mt-1.5 px-1 text-sm">{error}</p>
       ) : (
         <p className="text-muted mt-1.5 hidden px-1 text-xs sm:block">
           Mention <span className="text-agent-text font-mono">@bot</span> to ask a question or
-          request a change to this site. Type @ or # to mention someone or a channel. Shift+Enter
-          for a new line.
+          request a change to this site. Type @ or # to mention someone or a channel. Paste or drop
+          images to attach them. Shift+Enter for a new line.
         </p>
       )}
     </div>
   );
 }
+
+const MAX_ATTACHMENTS = 10;
+type Attachment = { key: string; preview: string; uploaded?: Uploaded };
 
 function ThreadIcon() {
   return (

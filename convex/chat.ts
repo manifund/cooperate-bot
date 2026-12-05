@@ -5,6 +5,7 @@ import { insertMessage } from "./lib/bot";
 import { BOT_NAME, mentionsBot } from "./lib/improve";
 import { loadProfiles } from "./lib/profiles";
 import { getViewer, requireParticipant } from "./lib/viewer";
+import { requireOwnUploads } from "./files";
 import { startFromMessage } from "./improvements";
 
 export const channels = query({
@@ -21,13 +22,21 @@ async function withAuthors(ctx: QueryCtx, rows: Doc<"messages">[]) {
     ctx,
     rows.map((m) => m.authorId),
   );
-  return rows.map((m) => {
-    const author = people.get(m.authorId) ?? null;
-    return {
-      ...m,
-      author: author?.bot ? { ...author, name: BOT_NAME } : author,
-    };
-  });
+  return await Promise.all(
+    rows.map(async (m) => {
+      const author = people.get(m.authorId) ?? null;
+      const imageUrls = m.images?.length
+        ? (await Promise.all(m.images.map((id) => ctx.storage.getUrl(id)))).filter(
+            (u): u is string => !!u,
+          )
+        : [];
+      return {
+        ...m,
+        author: author?.bot ? { ...author, name: BOT_NAME } : author,
+        imageUrls,
+      };
+    }),
+  );
 }
 
 // The latest top-level messages in a channel, oldest first. Chat is publicly readable.
@@ -71,12 +80,15 @@ export const send = mutation({
     channelId: v.id("channels"),
     body: v.string(),
     parentId: v.optional(v.id("messages")),
+    images: v.optional(v.array(v.id("_storage"))),
   },
-  handler: async (ctx, { channelId, body, parentId }) => {
+  handler: async (ctx, { channelId, body, parentId, images }) => {
     const me = await requireParticipant(ctx);
     const text = body.trim();
-    if (!text) return null;
+    if (!text && !images?.length) return null;
     if (text.length > 8000) throw new ConvexError("That message is too long.");
+    if (images && images.length > 10) throw new ConvexError("Attach up to 10 images at a time.");
+    if (images?.length) await requireOwnUploads(ctx, me._id, images);
     if (parentId) {
       const parent = await ctx.db.get(parentId);
       if (!parent || parent.channelId !== channelId || parent.parentId)
@@ -87,6 +99,7 @@ export const send = mutation({
       authorId: me._id,
       body: text,
       parentId,
+      ...(images?.length ? { images } : {}),
     });
     if (mentionsBot(text)) {
       const viewer = await getViewer(ctx);
@@ -110,6 +123,14 @@ export const remove = mutation({
     const m = await ctx.db.get(id);
     if (!m || m.authorId !== me._id) return;
     await ctx.db.delete(id);
+    for (const storageId of m.images ?? []) {
+      await ctx.storage.delete(storageId);
+      const row = await ctx.db
+        .query("uploads")
+        .withIndex("by_storage", (q) => q.eq("storageId", storageId))
+        .unique();
+      if (row) await ctx.db.delete(row._id);
+    }
     if (m.parentId) {
       const parent = await ctx.db.get(m.parentId);
       if (parent)

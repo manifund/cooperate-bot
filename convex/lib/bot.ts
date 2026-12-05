@@ -30,6 +30,7 @@ export async function insertMessage(
     body: string;
     parentId?: Id<"messages">;
     improvementId?: Id<"improvements">;
+    images?: Id<"_storage">[];
   },
 ) {
   if (args.parentId) {
