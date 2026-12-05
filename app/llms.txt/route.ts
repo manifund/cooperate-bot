@@ -2,6 +2,8 @@ import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
 import { event } from "@/lib/event";
 import { toMarkdown } from "@/lib/markdown";
+import { memoPath } from "@/lib/memo-path";
+import { scheduleMarkdown } from "@/lib/schedule";
 
 // The whole site as plain text, for LLMs: event info, then every published memo.
 export const dynamic = "force-dynamic";
@@ -11,6 +13,7 @@ export async function GET() {
   const list = (await convex.query(api.memos.list, {})).filter((m) => !m.draft);
   const memos = await Promise.all(list.map((m) => convex.query(api.memos.get, { slug: m.slug })));
   const site = process.env.SITE_URL ?? "https://cooperate.bot";
+  const schedule = scheduleMarkdown(list, site);
 
   const lines = [
     `# ${event.name}`,
@@ -20,8 +23,7 @@ export async function GET() {
     `${event.dateLong}, ${event.time}, at ${event.venue}, ${event.address}. ${event.size}.`,
     "Every memo is also available as Markdown at its URL plus .md.",
     "",
-    "## Schedule (draft)",
-    ...event.schedule.map((s) => `- ${s.time} ${s.title}`),
+    `The schedule is the Schedule memo below (${site}/schedule).`,
     "",
     "## Memos",
     "",
@@ -29,10 +31,10 @@ export async function GET() {
       m
         ? [
             `### ${m.title}`,
-            `${site}${m.home ? "/" : `/memos/${m.slug}`} (Markdown: ${site}/memos/${m.slug}.md)`,
+            `${site}${memoPath(m)} (Markdown: ${site}/memos/${m.slug}.md)`,
             m.sourceUrl ? `Summary of ${m.sourceUrl}` : "",
             "",
-            toMarkdown(JSON.parse(m.body)),
+            toMarkdown(JSON.parse(m.body), { schedule }),
           ]
         : [],
     ),

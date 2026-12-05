@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { internalMutation } from "./_generated/server";
 import { ensureSyncDoc } from "./collab";
 import { ensureBot } from "./lib/bot";
+import { event } from "../lib/event";
 
 // Run once per deployment: `bunx convex run seed:all`. Safe to re-run; it skips
 // anything that already exists.
@@ -44,6 +45,7 @@ type Seed = {
   slug: string;
   number?: number;
   home?: boolean;
+  page?: string;
   sourceUrl?: string;
   sourceAuthor?: string;
   content: JSONContent[];
@@ -69,6 +71,37 @@ const MEMOS: Seed[] = [
       p(
         "Why bother? The way we align humans with humans, and humans with firms and nations, often routes through rights and trade. Rights and deals might scale better to ASI than prosaic alignment techniques, and they may be more tractable than welfare and consciousness.",
       ),
+    ],
+  },
+  {
+    // The /schedule page. The day's outline is plain text organizers edit; the
+    // { type: "schedule" } block is the live session list (components/memo/schedule-widget.tsx).
+    title: "Schedule",
+    slug: "schedule",
+    page: "schedule",
+    content: [
+      p(`${event.dateLong}, ${event.time}, at ${event.venue}, ${event.address}.`),
+      h("The day"),
+      {
+        type: "bulletList",
+        content: event.schedule.map((s) => ({
+          type: "listItem",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                { type: "text", text: s.time, marks: [{ type: "bold" }] },
+                { type: "text", text: `  ${s.title}${"note" in s ? ` (${s.note})` : ""}` },
+              ],
+            },
+          ],
+        })),
+      },
+      h("Memo sessions"),
+      p(
+        "Two rooms, thirty minutes each: ten to fifteen minutes of silent reading and commenting, then talk. Memos slot in below as they're published.",
+      ),
+      { type: "schedule" },
     ],
   },
   {
@@ -212,14 +245,24 @@ export const all = internalMutation({
     let updated = 0;
     for (const [i, m] of MEMOS.entries()) {
       const row = existing.find(
-        (e) => e.slug === m.slug || norm(e.title) === norm(m.title) || (!!m.home && !!e.home),
+        (e) =>
+          e.slug === m.slug ||
+          norm(e.title) === norm(m.title) ||
+          (!!m.home && !!e.home) ||
+          (!!m.page && e.page === m.page),
       );
       if (row) {
-        if (row.slug !== m.slug || row.number !== m.number || !!row.home !== !!m.home) {
+        if (
+          row.slug !== m.slug ||
+          row.number !== m.number ||
+          !!row.home !== !!m.home ||
+          row.page !== m.page
+        ) {
           await ctx.db.patch(row._id, {
             slug: m.slug,
             number: m.number,
             home: m.home,
+            page: m.page,
             title: m.title,
           });
           updated++;
@@ -232,6 +275,7 @@ export const all = internalMutation({
         slug: m.slug,
         number: m.number,
         home: m.home,
+        page: m.page,
         authorId: bot,
         body,
         text: plainText(m.content),

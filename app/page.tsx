@@ -5,6 +5,7 @@ import { useQuery } from "convex/react";
 import { MemoView } from "@/components/memo/memo-view";
 import { api } from "@/convex/_generated/api";
 import { event } from "@/lib/event";
+import { slotMemos } from "@/lib/schedule";
 
 // The homepage is Memo 00: the same reader, comments and reacts as any memo.
 export default function Home() {
@@ -28,7 +29,13 @@ export default function Home() {
 
 function UpNext() {
   const memos = useQuery(api.memos.list);
-  const title = (slug: string) => memos?.find((m) => m.slug === slug)?.title ?? "";
+  // The first sessions on the schedule, filled in the same way as /schedule.
+  const next = memos
+    ? slotMemos(memos)
+        .rounds.flatMap((r) => r.slots)
+        .filter((s) => s.memo)
+        .slice(0, 3)
+    : [];
   const card =
     "flex min-h-[180px] flex-col gap-8 rounded-2xl border-[1.5px] border-ink p-[22px] no-underline";
   return (
@@ -37,12 +44,12 @@ function UpNext() {
         Up next on the floor
       </h2>
       <div className="grid [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))] gap-4">
-        {event.sessions.map((s) => (
-          <Link key={s.time + s.room} href={`/memos/${s.memo}`} className={card}>
+        {next.map((s) => (
+          <Link key={s.time + s.room} href={`/memos/${s.memo!.slug}`} className={card}>
             <span className="font-mono text-[13px]">
               {s.time} · {s.room}
             </span>
-            <span className="font-serif text-2xl leading-tight">{title(s.memo)}</span>
+            <span className="font-serif text-2xl leading-tight">{s.memo!.title}</span>
           </Link>
         ))}
         <Link

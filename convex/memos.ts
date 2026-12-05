@@ -4,6 +4,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import { deleteSyncDoc, ensureSyncDoc } from "./collab";
 import { loadProfiles } from "./lib/profiles";
 import { getViewer, requireParticipant } from "./lib/viewer";
+import { isSitePage } from "../lib/memo-path";
 import { REACT_KINDS, reactKind } from "./schema";
 
 export const EMPTY_DOC = JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] });
@@ -75,6 +76,7 @@ export const list = query({
           slug: m.slug ?? m._id,
           number: m.number,
           home: !!m.home,
+          page: m.page,
           draft: isDraft(m),
           title: m.title,
           excerpt: m.text.slice(0, 280),
@@ -88,7 +90,7 @@ export const list = query({
       }),
     );
     const group = (r: (typeof rows)[number]) =>
-      r.draft ? 0 : r.number !== undefined ? 1 : r.sourceUrl ? 2 : 3;
+      r.draft ? 0 : r.home ? 1 : r.page ? 2 : r.number !== undefined ? 3 : r.sourceUrl ? 4 : 5;
     return rows.sort(
       (a, b) =>
         group(a) - group(b) || (a.number ?? 0) - (b.number ?? 0) || b.updatedAt - a.updatedAt,
@@ -117,6 +119,16 @@ export const home = query({
   args: {},
   handler: async (ctx) => {
     const memo = (await ctx.db.query("memos").collect()).find((m) => m.home);
+    if (!memo) return null;
+    return { ...memo, slug: memo.slug ?? memo._id, draft: false, author: null, editor: null };
+  },
+});
+
+// A site page that is a memo, like /schedule.
+export const page = query({
+  args: { name: v.string() },
+  handler: async (ctx, { name }) => {
+    const memo = (await ctx.db.query("memos").collect()).find((m) => m.page === name);
     if (!memo) return null;
     return { ...memo, slug: memo.slug ?? memo._id, draft: false, author: null, editor: null };
   },
@@ -169,8 +181,8 @@ export const save = mutation({
     const me = await requireParticipant(ctx);
     const memo = await ctx.db.get(id);
     if (!memo) throw new ConvexError("Memo not found.");
-    if (memo.home && !(await getViewer(ctx))?.isAdmin)
-      throw new ConvexError("Only organizers can edit the homepage.");
+    if (isSitePage(memo) && !(await getViewer(ctx))?.isAdmin)
+      throw new ConvexError("Only organizers can edit this page.");
     if (!title.trim()) return;
     await ctx.db.patch(id, { title: title.trim(), updatedAt: Date.now(), updatedBy: me._id });
   },
@@ -182,7 +194,7 @@ export const remove = mutation({
     const me = await requireParticipant(ctx);
     const viewer = await getViewer(ctx);
     const memo = await ctx.db.get(id);
-    if (!memo || memo.home) return;
+    if (!memo || isSitePage(memo)) return;
     if (memo.authorId !== me._id && !viewer?.isAdmin)
       throw new ConvexError("Only the author can delete a memo.");
     for (const table of ["memoComments", "reactions"] as const) {

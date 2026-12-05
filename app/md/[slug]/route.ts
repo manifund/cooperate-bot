@@ -1,6 +1,8 @@
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
-import { toMarkdown } from "@/lib/markdown";
+import { hasSchedule, toMarkdown } from "@/lib/markdown";
+import { memoPath } from "@/lib/memo-path";
+import { scheduleMarkdown } from "@/lib/schedule";
 
 // /memos/<slug>.md (rewritten here in next.config.ts): a memo as Markdown, for LLMs.
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -12,11 +14,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const head = [
     `# ${memo.title}`,
     "",
-    `${site}${memo.home ? "/" : `/memos/${memo.slug}`}`,
+    `${site}${memoPath(memo)}`,
     memo.sourceUrl ? `Summary of ${memo.sourceUrl}` : "",
     "",
   ].join("\n");
-  return new Response(head + toMarkdown(JSON.parse(memo.body)), {
+  const doc = JSON.parse(memo.body);
+  const schedule = hasSchedule(doc)
+    ? scheduleMarkdown(await convex.query(api.memos.list, {}), site)
+    : undefined;
+  return new Response(head + toMarkdown(doc, { schedule }), {
     headers: { "Content-Type": "text/markdown; charset=utf-8" },
   });
 }
