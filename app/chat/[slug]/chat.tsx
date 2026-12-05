@@ -11,11 +11,20 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { Avatar } from "@/components/avatar";
 import { BotCardById } from "@/components/bot-card";
+import {
+  ChatEditor,
+  draftContent,
+  insertMention,
+  newLine,
+  textBeforeCaret,
+  toggleLink,
+  toMessageText,
+  type Editor,
+} from "@/components/chat-editor";
 import { ChatText, mentionPattern, mentions } from "@/components/chat-text";
 import { Logo } from "@/components/logo";
 import { api } from "@/convex/_generated/api";
@@ -325,9 +334,9 @@ function MessageRow({
           <BotCardById id={m.improvementId} />
         ) : (
           m.body && (
-            <p className="mt-0.5 max-w-[72ch] font-serif text-[1.0625rem] leading-[1.55] break-words whitespace-pre-wrap">
+            <div className="chat-prose mt-0.5 max-w-[72ch] font-serif text-[1.0625rem] leading-[1.55] break-words">
               <ChatText text={m.body} pattern={pattern} myName={myName} />
-            </p>
+            </div>
           )
         )}
         {m.imageUrls.length > 0 && <MessageImages urls={m.imageUrls} />}
@@ -491,9 +500,9 @@ function Thread({
 }
 
 // The text being typed after an @ or # just before the caret, if any (up to two words, for full names).
-function activeToken(text: string, caret: number) {
-  const m = /(?:^|[^\p{L}\p{N}_@#])([@#])([^\s@#]*(?: [^\s@#]*)?)$/u.exec(text.slice(0, caret));
-  return m ? { kind: m[1] as "@" | "#", query: m[2], start: caret - m[2].length - 1 } : null;
+function activeToken(text: string) {
+  const m = /(?:^|[^\p{L}\p{N}_@#])([@#])([^\s@#]*(?: [^\s@#]*)?)$/u.exec(text);
+  return m ? { kind: m[1] as "@" | "#", query: m[2], length: m[2].length + 1 } : null;
 }
 
 function matchSuggestions(list: Suggestion[], query: string) {
@@ -518,12 +527,15 @@ function readDraft(id: string) {
     return "";
   }
 }
-function saveDraft(id: string, text: string) {
+function saveDraft(id: string, editor: Editor | null) {
   try {
-    if (text) window.localStorage.setItem(draftKey(id), text);
+    if (editor && !editor.isEmpty)
+      window.localStorage.setItem(draftKey(id), JSON.stringify(editor.getJSON()));
     else window.localStorage.removeItem(draftKey(id));
   } catch {}
 }
+
+const isTouch = () => window.matchMedia("(pointer: coarse)").matches;
 
 function Composer({
   channelId,
@@ -542,10 +554,13 @@ function Composer({
 }) {
   const send = useMutation(api.chat.send);
   const router = useRouter();
-  const box = useRef<HTMLTextAreaElement>(null);
+  const editor = useRef<Editor | null>(null);
   const draftId = parentId ?? channelId;
-  const [body, setBody] = useState(() => readDraft(draftId));
-  const [caret, setCaret] = useState(0);
+  const [initial] = useState(() => draftContent(readDraft(draftId)));
+  const [body, setBody] = useState("");
+  // The caret's paragraph up to the caret, and where that paragraph starts.
+  const [before, setBefore] = useState<{ text: string; at: number } | null>(null);
+  const [marks, setMarks] = useState<Record<string, boolean>>({}); // lights up toolbar buttons
   const [picked, setPicked] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -557,23 +572,14 @@ function Composer({
   const uploading = attached.some((a) => !a.uploaded);
   const canSend = (!!body.trim() || attached.length > 0) && !uploading;
 
-  const token = activeToken(body, caret);
+  const token = before ? activeToken(before.text) : null;
+  const tokenAt = token && before ? before.at + before.text.length - token.length : null;
   const options =
-    token && token.start !== dismissed
+    token && tokenAt !== dismissed
       ? matchSuggestions(token.kind === "@" ? people : channels, token.query)
       : [];
   const open = options.length > 0 && !(options.length === 1 && options[0].insert === token?.query);
   const active = Math.min(picked, options.length - 1);
-
-  // Focus the box when it appears, on a keyboard; on phones that would pop the keyboard up.
-  useEffect(() => {
-    if (!canPost || window.matchMedia("(pointer: coarse)").matches) return;
-    const el = box.current;
-    if (!el) return;
-    el.focus();
-    el.setSelectionRange(el.value.length, el.value.length);
-    resize();
-  }, [canPost]);
 
   if (!canPost)
     return (
@@ -591,32 +597,45 @@ function Composer({
       </div>
     );
 
-  function resize() {
-    const el = box.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
-  }
-
-  function update(text: string) {
-    setBody(text);
-    saveDraft(draftId, text);
+  function changed(ed: Editor) {
+    setBody(toMessageText(ed.getJSON()));
+    const text = textBeforeCaret(ed);
+    setBefore(text === null ? null : { text, at: ed.state.selection.$from.start() });
+    setMarks(
+      Object.fromEntries(
+        [
+          "bold",
+          "italic",
+          "strike",
+          "link",
+          "bulletList",
+          "orderedList",
+          "blockquote",
+          "code",
+          "codeBlock",
+        ].map((m) => [m, ed.isActive(m)]),
+      ),
+    );
+    saveDraft(draftId, ed);
   }
 
   function choose(s: Suggestion) {
-    if (!token) return;
-    const before = body.slice(0, token.start) + token.kind + s.insert + " ";
-    const after = body.slice(caret).replace(/^ /, "");
-    update(before + after);
-    setCaret(before.length);
+    const ed = editor.current;
+    if (!token || !ed) return;
+    insertMention(ed, token.length, token.kind, s.insert);
     setPicked(0);
-    requestAnimationFrame(() => {
-      const el = box.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(before.length, before.length);
-      resize();
-    });
+  }
+
+  // A space right after a full name typed by hand turns it into a pill too.
+  function onSpace(ed: Editor) {
+    const text = textBeforeCaret(ed);
+    const t = text === null ? null : activeToken(text);
+    if (!t) return false;
+    const list = t.kind === "@" ? people : channels;
+    const hit = list.find((s) => s.insert.toLowerCase() === t.query.toLowerCase());
+    if (!hit) return false;
+    insertMention(ed, t.length, t.kind, hit.insert);
+    return true;
   }
 
   // Uploads images as soon as they're pasted, dropped or picked; the message sends once they're up.
@@ -637,7 +656,7 @@ function Composer({
         },
       );
     }
-    box.current?.focus();
+    editor.current?.commands.focus();
   }
 
   function detach(key: string) {
@@ -649,14 +668,15 @@ function Composer({
   }
 
   async function submit() {
+    const ed = editor.current;
+    if (!canSend || !ed) return;
     const text = body.trim();
-    if (!canSend) return;
+    const doc = ed.getJSON();
     const sending = attached;
     const images = sending.flatMap((a) => (a.uploaded ? [a.uploaded.storageId] : []));
-    update("");
+    ed.commands.clearContent(true);
     setAttached([]);
     setError(null);
-    requestAnimationFrame(resize);
     try {
       const id = await send({
         channelId,
@@ -668,40 +688,54 @@ function Composer({
       // The bot answers in the message's thread, so open it.
       if (id && threadHref && mentionsBot(text)) router.push(threadHref(id));
     } catch (e) {
-      update(text);
+      editor.current?.commands.setContent(doc, { emitUpdate: true });
       setAttached(sending);
       setError(e instanceof ConvexError ? String(e.data) : "Your message didn't send. Try again.");
     }
   }
 
-  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (open && !e.nativeEvent.isComposing) {
+  function onKeyDown(e: globalThis.KeyboardEvent, ed: Editor) {
+    if (e.isComposing) return false;
+    if (open) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
         const n = options.length;
         setPicked((active + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
-        return;
+        return true;
       }
       if (e.key === "Enter" || e.key === "Tab") {
-        e.preventDefault();
         choose(options[active]);
-        return;
+        return true;
       }
       if (e.key === "Escape") {
-        e.preventDefault();
-        setDismissed(token?.start ?? null);
-        return;
+        e.preventDefault(); // so the thread stays open
+        setDismissed(tokenAt);
+        return true;
       }
     }
-    // Enter sends on a keyboard; on phones the return key makes a new line and the button sends.
-    const touch = window.matchMedia("(pointer: coarse)").matches;
-    if (e.key === "Enter" && !e.shiftKey && !touch && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      void submit();
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      toggleLink(ed);
+      return true;
     }
+    if (e.key !== "Enter") return false;
+    // Enter sends on a keyboard; on phones the return key makes a new line and the button sends.
+    if (e.shiftKey || isTouch()) return newLine(ed);
+    void submit();
+    return true;
   }
 
-  const syncCaret = () => setCaret(box.current?.selectionStart ?? 0);
+  const tool = (label: string, isActive: boolean, run: (ed: Editor) => void, icon: ReactNode) => (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={isActive}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => editor.current && run(editor.current)}
+      className="text-muted hover:text-ink hover:bg-surface aria-pressed:bg-surface aria-pressed:text-ink flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm"
+    >
+      {icon}
+    </button>
+  );
 
   return (
     <div className="relative px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
@@ -795,13 +829,40 @@ function Composer({
             ))}
           </ul>
         )}
-        <div className="flex items-end gap-1 py-1.5 pr-1.5 pl-1.5">
+        <div
+          role="combobox"
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          aria-controls={open ? `suggest-${draftId}` : undefined}
+          aria-activedescendant={open ? `suggest-${draftId}-${active}` : undefined}
+          className="flex px-2.5 pt-2"
+        >
+          <ChatEditor
+            initial={initial}
+            placeholder={placeholder}
+            autoFocus={typeof window !== "undefined" && !isTouch()}
+            editorRef={editor}
+            onChange={changed}
+            onKeyDown={onKeyDown}
+            onSpace={onSpace}
+            onPasteFiles={(e) => {
+              const files = imageFiles("clipboardData" in e ? e.clipboardData : e.dataTransfer);
+              if (!files.length) return false;
+              e.preventDefault();
+              if (!("clipboardData" in e)) setDragging(false);
+              attach(files);
+              return true;
+            }}
+            onFocusChange={(focused) => setDismissed(focused ? null : tokenAt)}
+          />
+        </div>
+        <div className="flex items-center gap-0.5 px-1.5 pt-0.5 pb-1.5">
           <button
             type="button"
             onClick={() => picker.current?.click()}
             aria-label="Attach images"
             title="Attach images (or paste or drop them here)"
-            className="text-muted hover:text-ink hover:bg-surface flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+            className="text-muted hover:text-ink hover:bg-surface flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
           >
             <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden>
               <rect
@@ -836,40 +897,98 @@ function Composer({
               if (files.length) attach(files);
             }}
           />
-          <textarea
-            ref={box}
-            value={body}
-            onChange={(e) => {
-              update(e.target.value);
-              setCaret(e.target.selectionStart);
-              setPicked(0);
-              resize();
-            }}
-            onKeyDown={onKeyDown}
-            onPaste={(e) => {
-              const files = imageFiles(e.clipboardData);
-              if (!files.length) return;
-              e.preventDefault();
-              attach(files);
-            }}
-            onSelect={syncCaret}
-            onBlur={() => setDismissed(token?.start ?? null)}
-            onFocus={() => setDismissed(null)}
-            rows={1}
-            placeholder={placeholder}
-            aria-label={placeholder}
-            role="combobox"
-            aria-expanded={open}
-            aria-autocomplete="list"
-            aria-controls={open ? `suggest-${draftId}` : undefined}
-            aria-activedescendant={open ? `suggest-${draftId}-${active}` : undefined}
-            className="max-h-[200px] min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-base leading-6 focus:outline-none focus-visible:outline-none"
-          />
+          <span className="bg-line mx-1 h-5 w-px" />
+          {tool(
+            "Bold (⌘B)",
+            !!marks.bold,
+            (e) => e.chain().focus().toggleBold().run(),
+            <span className="font-bold">B</span>,
+          )}
+          {tool(
+            "Italic (⌘I)",
+            !!marks.italic,
+            (e) => e.chain().focus().toggleItalic().run(),
+            <span className="font-serif text-[15px] italic">I</span>,
+          )}
+          {tool(
+            "Strikethrough",
+            !!marks.strike,
+            (e) => e.chain().focus().toggleStrike().run(),
+            <span className="line-through">S</span>,
+          )}
+          {tool(
+            "Link (⌘K)",
+            !!marks.link,
+            toggleLink,
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+              <path
+                d="M6.75 9.25a2.75 2.75 0 0 0 3.9 0l2-2a2.75 2.75 0 0 0-3.9-3.9l-.5.5M9.25 6.75a2.75 2.75 0 0 0-3.9 0l-2 2a2.75 2.75 0 0 0 3.9 3.9l.5-.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>,
+          )}
+          {tool(
+            "Bulleted list",
+            !!marks.bulletList,
+            (e) => e.chain().focus().toggleBulletList().run(),
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+              <circle cx="3" cy="4" r="1.1" fill="currentColor" />
+              <circle cx="3" cy="8" r="1.1" fill="currentColor" />
+              <circle cx="3" cy="12" r="1.1" fill="currentColor" />
+              <path d="M6 4h8M6 8h8M6 12h8" stroke="currentColor" strokeWidth="1.5" />
+            </svg>,
+          )}
+          {tool(
+            "Numbered list",
+            !!marks.orderedList,
+            (e) => e.chain().focus().toggleOrderedList().run(),
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+              <text x="0.5" y="6" fontSize="5.5" fontFamily="inherit" fill="currentColor">
+                1
+              </text>
+              <text x="0.5" y="13.5" fontSize="5.5" fontFamily="inherit" fill="currentColor">
+                2
+              </text>
+              <path d="M6 4h8M6 11.5h8" stroke="currentColor" strokeWidth="1.5" />
+            </svg>,
+          )}
+          <span className="hidden sm:contents">
+            {tool(
+              "Quote",
+              !!marks.blockquote,
+              (e) => e.chain().focus().toggleBlockquote().run(),
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+                <path d="M3 3v10" stroke="currentColor" strokeWidth="2" />
+                <path d="M6.5 5h7M6.5 8h7M6.5 11h5" stroke="currentColor" strokeWidth="1.5" />
+              </svg>,
+            )}
+            {tool(
+              "Code (⌘E)",
+              !!marks.code || !!marks.codeBlock,
+              (e) =>
+                e.state.selection.empty && !e.isActive("code")
+                  ? e.chain().focus().toggleCodeBlock().run()
+                  : e.chain().focus().toggleCode().run(),
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+                <path
+                  d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>,
+            )}
+          </span>
           <button
             type="submit"
             disabled={!canSend}
             aria-label="Send"
-            className="bg-ink hover:bg-agent disabled:bg-surface disabled:text-muted flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white transition-colors"
+            className="bg-ink hover:bg-agent disabled:bg-surface disabled:text-muted ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white transition-colors"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
               <path
@@ -889,8 +1008,8 @@ function Composer({
       ) : (
         <p className="text-muted mt-1.5 hidden px-1 text-xs sm:block">
           Mention <span className="text-agent-text font-mono">@bot</span> to ask a question or
-          request a change to this site. Type @ or # to mention someone or a channel. Paste or drop
-          images to attach them. Shift+Enter for a new line.
+          request a change to this site. Type @ or # to mention someone or a channel. Type - or 1.
+          for a list, or paste a link over selected text. Shift+Enter for a new line.
         </p>
       )}
     </div>
