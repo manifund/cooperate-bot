@@ -8,7 +8,15 @@ import { api } from "@/convex/_generated/api";
 import type { PublicProfile } from "@/convex/lib/profiles";
 
 // One person on /people. Your own card has an Edit button that edits it in place.
-export function PersonCard({ p, mine }: { p: PublicProfile; mine?: boolean }) {
+export function PersonCard({
+  p,
+  mine,
+  maybe,
+}: {
+  p: PublicProfile;
+  mine?: boolean;
+  maybe?: boolean; // RSVP'd maybe
+}) {
   const [editing, setEditing] = useState(false);
   return (
     <li
@@ -26,6 +34,11 @@ export function PersonCard({ p, mine }: { p: PublicProfile; mine?: boolean }) {
             <p className="text-lg font-semibold">
               {p.name}
               {mine && <span className="text-muted ml-2 text-sm font-normal">(you)</span>}
+              {maybe && (
+                <span className="bg-surface text-muted ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-medium">
+                  maybe
+                </span>
+              )}
             </p>
             {mine && (
               <button

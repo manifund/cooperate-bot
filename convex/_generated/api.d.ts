@@ -17,6 +17,7 @@ import type * as crons from "../crons.js";
 import type * as files from "../files.js";
 import type * as http from "../http.js";
 import type * as improvements from "../improvements.js";
+import type * as invites from "../invites.js";
 import type * as lib_bot from "../lib/bot.js";
 import type * as lib_email from "../lib/email.js";
 import type * as lib_improve from "../lib/improve.js";
@@ -49,6 +50,7 @@ declare const fullApi: ApiFromModules<{
   files: typeof files;
   http: typeof http;
   improvements: typeof improvements;
+  invites: typeof invites;
   "lib/bot": typeof lib_bot;
   "lib/email": typeof lib_email;
   "lib/improve": typeof lib_improve;

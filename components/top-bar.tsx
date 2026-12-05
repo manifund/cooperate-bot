@@ -21,11 +21,16 @@ export function TopBar() {
   const me = useQuery(api.profiles.me);
   const status = me?.profile?.status;
   const mod = useModKey();
-  const claimOrganizer = useMutation(api.profiles.claimOrganizer);
-  const needsClaim = !!me?.isAdmin && status !== "accepted";
+  // Organizers and invitees are accepted as soon as they sign in (profiles.claim).
+  const claim = useMutation(api.profiles.claim);
+  const needsClaim =
+    !!me &&
+    ((me.isAdmin && status !== "accepted") ||
+      (!!me.invite && (!me.profile || status === "requested")));
   useEffect(() => {
-    if (needsClaim) void claimOrganizer();
-  }, [needsClaim, claimOrganizer]);
+    if (needsClaim) void claim();
+  }, [needsClaim, claim]);
+  const answered = status === "accepted" && (!!me?.profile?.attending || !me?.profile?.invited);
   return (
     <header className="border-line border-b">
       <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3 sm:px-8 sm:py-3.5">
@@ -79,7 +84,7 @@ export function TopBar() {
               {mod}K
             </kbd>
           </button>
-          {status !== "accepted" && (
+          {!answered && (
             <Link
               href="/rsvp"
               className="bg-ink hover:bg-agent rounded-lg px-3.5 py-2 font-bold text-white no-underline hover:text-white sm:px-[18px] sm:py-[11px]"

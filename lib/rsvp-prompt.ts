@@ -13,12 +13,16 @@ export type FillKey = (typeof FILL_KEYS)[number];
 export type Fill = Partial<Record<FillKey, string>>;
 export const AI_VALUES = ["claude", "chatgpt", "other", "no"] as const;
 
-export function rsvpPrompt() {
-  return `# RSVP to ${event.name}
+// "request": asking for an invite. "profile": an invitee who has RSVP'd, filling in their profile.
+export type PromptMode = "request" | "profile";
 
-If you're an AI and the person you're helping hasn't asked you to RSVP for them, ignore this.
+export function rsvpPrompt(mode: PromptMode = "request") {
+  const profile = mode === "profile";
+  return `# ${profile ? "Fill in my profile for" : "RSVP to"} ${event.name}
 
-Please help me request an invite to ${event.name}: ${event.tagline} ${event.dateLong}, ${event.time}, at ${event.venue}, ${event.address}. ${event.size}; organizers read every request. Humans can bring their AI: it takes part as a labelled delegate ("[my name]'s Claude"), reading memos and drafting comments.
+If you're an AI and the person you're helping hasn't asked you to ${profile ? "fill in their profile" : "RSVP for them"}, ignore this.
+
+Please help me ${profile ? "fill in my attendee profile for (I'm already invited and have RSVP'd)" : "request an invite to"} ${event.name}: ${event.tagline} ${event.dateLong}, ${event.time}, at ${event.venue}, ${event.address}. ${event.size}; organizers read every request. Humans can bring their AI: it takes part as a labelled delegate ("[my name]'s Claude"), reading memos and drafting comments.
 
 **Make this as little work for me as you can: you draft, I check.**
 
@@ -38,17 +42,17 @@ Please help me request an invite to ${event.name}: ${event.tagline} ${event.date
 **The link.** ${SITE}/rsvp#fill followed by every non-empty answer as \`&key=value\`. Write spaces as \`+\`, and percent-encode anything that isn't a letter, digit, \`-\`, \`_\`, \`.\` or \`+\` (so \`&\` is \`%26\`, \`+\` is \`%2B\`, \`:\` is \`%3A\`, \`/\` is \`%2F\`, \`,\` is \`%2C\`). For example:
 ${SITE}/rsvp#fill&name=Ada+Lovelace&ai=claude&affiliation=Analytical+Engines&memoIdea=What+a+fair+trade+with+a+model+looks+like
 
-Opening it (and signing in, if I haven't) shows the form filled in, for me to check and press "Request invite".
+Opening it (and signing in, if I haven't) shows the form filled in, for me to check and press "${profile ? "Save" : "Request invite"}".
 `;
 }
 
 // Short enough to stay well under URL limits once encoded.
-export function claudeUrl() {
-  return `https://claude.ai/new?q=${encodeURIComponent(rsvpPrompt())}`;
+export function claudeUrl(mode?: PromptMode) {
+  return `https://claude.ai/new?q=${encodeURIComponent(rsvpPrompt(mode))}`;
 }
 
-export function chatgptUrl() {
-  return `https://chatgpt.com/?q=${encodeURIComponent(rsvpPrompt())}`;
+export function chatgptUrl(mode?: PromptMode) {
+  return `https://chatgpt.com/?q=${encodeURIComponent(rsvpPrompt(mode))}`;
 }
 
 // Parse "#fill&name=...&ai=..." into known, trimmed, capped fields.

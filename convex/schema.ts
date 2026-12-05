@@ -8,6 +8,9 @@ export const rsvpStatus = v.union(
   v.literal("declined"),
 );
 
+// The invitee's own answer, separate from the organizers' status.
+export const attending = v.union(v.literal("yes"), v.literal("maybe"), v.literal("no"));
+
 export const aiAlong = v.union(
   v.literal("no"),
   v.literal("claude"),
@@ -60,9 +63,23 @@ export default defineSchema({
     status: rsvpStatus,
     bot: v.optional(v.boolean()), // the cooperate.bot system account (seeded memos)
     welcomed: v.optional(v.boolean()), // the bot has said hello in #general (lib/bot.ts#welcome)
+    attending: v.optional(attending), // yes / maybe / no; unset = hasn't answered (or RSVP'd before this existed)
+    invited: v.optional(v.boolean()), // created from the invite whitelist (convex/invites.ts)
   })
     .index("by_email", ["email"])
     .index("by_status", ["status"]),
+
+  // The invite whitelist: signing in with one of these emails accepts you automatically.
+  // public: listed by name and relevance under "Invited" on /people. notes: organizers only.
+  invites: defineTable({
+    email: v.string(), // lowercase
+    name: v.string(),
+    affiliation: v.optional(v.string()),
+    relevance: v.optional(v.string()),
+    location: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    public: v.boolean(),
+  }).index("by_email", ["email"]),
 
   // A memo is a Tiptap document anyone accepted can edit, like a shared doc.
   // The homepage is itself a memo (home: true, number 0), and so are other site pages

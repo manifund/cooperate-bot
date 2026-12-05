@@ -1,9 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { aiAlong, rsvpStatus } from "./schema";
+import type { MutationCtx } from "./_generated/server";
+import { aiAlong, attending, rsvpStatus } from "./schema";
 import { welcome } from "./lib/bot";
 import { publicProfile } from "./lib/profiles";
-import { getViewer, profileByEmail, requireAdmin } from "./lib/viewer";
+import { getViewer, requireAdmin } from "./lib/viewer";
 
 // The signed-in viewer: their email, profile (if they've RSVP'd), and what they can do.
 export const me = query({
@@ -15,6 +16,7 @@ export const me = query({
       email: viewer.email,
       name: viewer.user.name,
       profile: viewer.profile,
+      invite: viewer.invite ? { name: viewer.invite.name } : null,
       isAdmin: viewer.isAdmin,
       canParticipate: viewer.canParticipate,
     };
@@ -33,6 +35,26 @@ export const attendees = query({
       .filter((p) => !p.bot)
       .map(publicProfile)
       .sort((a, b) => a.name.localeCompare(b.name));
+  },
+});
+
+// Who's coming, for /people: accepted people who said yes or maybe. Invitees who haven't
+// answered are listed separately (invites.publicList); people who said no aren't listed.
+export const people = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("profiles")
+      .withIndex("by_status", (q) => q.eq("status", "accepted"))
+      .collect();
+    return rows
+      .filter((p) => !p.bot && p.attending !== "no" && (p.attending || !p.invited))
+      .map((p) => ({ ...publicProfile(p), attending: p.attending ?? "yes" }))
+      .sort(
+        (a, b) =>
+          Number(a.attending === "maybe") - Number(b.attending === "maybe") ||
+          a.name.localeCompare(b.name),
+      );
   },
 });
 
@@ -98,34 +120,72 @@ export const rsvp = mutation({
       ...fields,
       email: viewer.email,
       image: viewer.user.image ?? undefined,
-      status: viewer.isAdmin ? "accepted" : "requested",
+      status: viewer.isAdmin || viewer.invite ? "accepted" : "requested",
+      invited: viewer.invite ? true : undefined,
+      attending: "yes",
     });
     await welcome(ctx, id);
     return id;
   },
 });
 
-// Organizers get an accepted profile as soon as they sign in, so they can edit
-// and show up on /people without filling in the RSVP form.
-export const claimOrganizer = mutation({
+// Organizers and invitees get an accepted profile as soon as they sign in, so they can take
+// part (and organizers show up on /people) without filling in the RSVP form. Invitees are
+// prefilled from the whitelist; they're welcomed in #general once they answer yes or maybe.
+export const claim = mutation({
   args: {},
   handler: async (ctx) => {
     const viewer = await getViewer(ctx);
-    if (!viewer?.isAdmin) return null;
-    if (viewer.profile) {
-      if (viewer.profile.status !== "accepted") {
-        await ctx.db.patch(viewer.profile._id, { status: "accepted" });
-        await welcome(ctx, viewer.profile._id);
+    if (!viewer) return null;
+    const { profile, invite, isAdmin } = viewer;
+    if (!isAdmin && !invite) return profile?._id ?? null;
+    if (profile) {
+      // An organizer's decline of an invitee sticks; an open request is accepted.
+      if (profile.status === "requested" || (isAdmin && profile.status !== "accepted")) {
+        await ctx.db.patch(profile._id, {
+          status: "accepted",
+          invited: invite ? true : undefined,
+        });
+        if (isAdmin || (profile.attending && profile.attending !== "no"))
+          await welcome(ctx, profile._id);
       }
-      return viewer.profile._id;
+      return profile._id;
     }
-    const id = await ctx.db.insert("profiles", {
-      email: viewer.email,
-      name: viewer.user.name?.trim() || viewer.email.split("@")[0],
-      image: viewer.user.image ?? undefined,
-      status: "accepted",
-    });
-    await welcome(ctx, id);
+    return await createAccepted(ctx, viewer);
+  },
+});
+
+async function createAccepted(
+  ctx: MutationCtx,
+  viewer: NonNullable<Awaited<ReturnType<typeof getViewer>>>,
+) {
+  const { invite, isAdmin } = viewer;
+  const id = await ctx.db.insert("profiles", {
+    email: viewer.email,
+    name: invite?.name || viewer.user.name?.trim() || viewer.email.split("@")[0],
+    affiliation: invite?.affiliation,
+    image: viewer.user.image ?? undefined,
+    status: "accepted",
+    invited: invite ? true : undefined,
+  });
+  if (isAdmin) await welcome(ctx, id);
+  return id;
+}
+
+// An invitee's (or anyone accepted's) yes / maybe / no.
+export const setAttending = mutation({
+  args: { attending },
+  handler: async (ctx, { attending }) => {
+    const viewer = await getViewer(ctx);
+    if (!viewer) throw new ConvexError("Sign in first.");
+    let id = viewer.profile?._id;
+    if (!id) {
+      if (!viewer.invite && !viewer.isAdmin)
+        throw new ConvexError("You're not on the invite list. Request an invite instead.");
+      id = await createAccepted(ctx, viewer);
+    }
+    await ctx.db.patch(id, { attending });
+    if (attending !== "no") await welcome(ctx, id);
     return id;
   },
 });
@@ -148,27 +208,5 @@ export const setStatus = mutation({
     const before = await ctx.db.get(id);
     await ctx.db.patch(id, { status });
     if (status === "accepted" && before?.status !== "accepted") await welcome(ctx, id);
-  },
-});
-
-// Organizers can invite by email; the person is accepted once they sign in with it.
-export const invite = mutation({
-  args: { email: v.string(), name: v.string() },
-  handler: async (ctx, { email, name }) => {
-    await requireAdmin(ctx);
-    const lower = email.trim().toLowerCase();
-    const existing = await profileByEmail(ctx, lower);
-    if (existing) {
-      await ctx.db.patch(existing._id, { status: "accepted" });
-      if (existing.status !== "accepted") await welcome(ctx, existing._id);
-      return existing._id;
-    }
-    const id = await ctx.db.insert("profiles", {
-      email: lower,
-      name: name.trim() || lower,
-      status: "accepted",
-    });
-    await welcome(ctx, id);
-    return id;
   },
 });
