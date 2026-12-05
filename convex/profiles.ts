@@ -51,6 +51,25 @@ const profileFields = {
   url: v.optional(v.string()),
 };
 
+// Edit your own public profile (inline on /people). Leaves RSVP answers alone.
+export const updateProfile = mutation({
+  args: profileFields,
+  handler: async (ctx, args) => {
+    const viewer = await getViewer(ctx);
+    if (!viewer?.profile) throw new ConvexError("RSVP first.");
+    const name = args.name.trim();
+    if (!name) throw new ConvexError("Add your name.");
+    let url = args.url?.trim() || undefined;
+    if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+    await ctx.db.patch(viewer.profile._id, {
+      name,
+      affiliation: args.affiliation?.trim() || undefined,
+      bio: args.bio?.trim() || undefined,
+      url,
+    });
+  },
+});
+
 // RSVP, or update your RSVP/profile. Organizers are accepted right away.
 export const rsvp = mutation({
   args: {
