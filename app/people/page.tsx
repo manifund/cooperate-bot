@@ -15,17 +15,12 @@ export default function People() {
     ...people.filter((p) => p._id !== myId),
   ];
   return (
-    <main className="mx-auto max-w-4xl px-5 py-12">
+    <main className="mx-auto max-w-5xl px-5 py-12">
       <h1 className="text-5xl font-black tracking-[-0.04em]">People</h1>
-      <p className="text-muted mt-2">Who’s coming, and who we’ve invited.</p>
 
-      <h2 className="mt-10 text-2xl font-black tracking-[-0.02em]">
-        Coming{people?.length ? ` (${people.length})` : ""}
-      </h2>
-      {people?.length === 0 && (
-        <p className="text-muted mt-4">No one yet. The list fills in as people RSVP.</p>
-      )}
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+      <Heading count={people?.length}>Coming</Heading>
+      {people?.length === 0 && <p className="text-muted mt-4">No one yet.</p>}
+      <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {sorted?.map((p) => (
           <PersonCard key={p._id} p={p} mine={p._id === myId} maybe={p.attending === "maybe"} />
         ))}
@@ -33,20 +28,49 @@ export default function People() {
 
       {!!invited?.length && (
         <>
-          <h2 className="mt-14 text-2xl font-black tracking-[-0.02em]">Invited</h2>
-          <p className="text-muted mt-1">
-            People we’ve invited who haven’t RSVP’d yet, so not confirmed.
-          </p>
-          <ul className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+          <Heading count={invited.length}>Invited</Heading>
+          <ul className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
             {invited.map((i) => (
-              <li key={i._id} className="border-line border-b pb-3">
-                <span className="font-semibold">{i.name}</span>
-                {i.relevance && <span className="text-muted"> · {i.relevance}</span>}
+              <li key={i._id} className="flex gap-3">
+                <Pending name={i.name} />
+                <div className="min-w-0 pt-px">
+                  <p className="text-[15px] leading-5 font-semibold">{i.name}</p>
+                  {i.relevance && (
+                    <p className="text-muted mt-0.5 text-sm leading-5">{i.relevance}</p>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
         </>
       )}
     </main>
+  );
+}
+
+function Heading({ count, children }: { count?: number; children: React.ReactNode }) {
+  return (
+    <h2 className="border-ink mt-14 flex items-baseline gap-2 border-b-[1.5px] pb-2 text-2xl font-black tracking-[-0.02em] first-of-type:mt-10">
+      {children}
+      {!!count && <span className="text-muted text-base font-semibold tabular-nums">{count}</span>}
+    </h2>
+  );
+}
+
+// An invitee who hasn't answered: a dashed outline where their avatar will be.
+function Pending({ name }: { name: string }) {
+  const initials = name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+  return (
+    <span
+      aria-hidden="true"
+      className="text-muted border-muted/50 flex size-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-dashed text-xs font-semibold"
+    >
+      {initials}
+    </span>
   );
 }

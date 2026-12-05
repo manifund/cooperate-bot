@@ -21,17 +21,17 @@ export function PersonCard({
   return (
     <li
       id={p._id}
-      className={`target:border-agent flex gap-4 rounded-2xl border-[1.5px] bg-white p-5 ${
+      className={`target:border-agent flex gap-3.5 rounded-2xl border-[1.5px] bg-white p-4 ${
         mine ? "border-ink sm:col-span-2" : "border-line"
       }`}
     >
-      <Avatar name={p.name} image={p.image} size={48} />
+      <Avatar name={p.name} image={p.image} size={40} />
       {editing ? (
         <EditForm p={p} done={() => setEditing(false)} />
       ) : (
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-lg font-semibold">
+            <p className="text-[15px] leading-5 font-semibold">
               {p.name}
               {mine && <span className="text-muted ml-2 text-sm font-normal">(you)</span>}
               {maybe && (
@@ -43,14 +43,14 @@ export function PersonCard({
             {mine && (
               <button
                 onClick={() => setEditing(true)}
-                className="border-ink hover:bg-ink shrink-0 rounded-lg border-[1.5px] px-3 py-1 text-sm font-medium hover:text-white"
+                className="border-ink hover:bg-ink shrink-0 rounded-lg border-[1.5px] px-2.5 py-0.5 text-sm font-medium hover:text-white"
               >
                 Edit
               </button>
             )}
           </div>
-          {p.affiliation && <p className="text-muted">{p.affiliation}</p>}
-          {p.bio && <p className="mt-2 font-serif">{p.bio}</p>}
+          {p.affiliation && <p className="text-muted mt-0.5 text-sm leading-5">{p.affiliation}</p>}
+          {p.bio && <p className="mt-2.5 font-serif text-sm leading-[1.6]">{p.bio}</p>}
           {p.url && (
             <a
               href={p.url}
@@ -61,9 +61,7 @@ export function PersonCard({
             </a>
           )}
           {mine && !p.affiliation && !p.bio && !p.url && (
-            <p className="text-muted mt-2 text-sm">
-              Add a line about yourself so people know who you are.
-            </p>
+            <p className="text-muted mt-2 text-sm">Add a line about yourself.</p>
           )}
         </div>
       )}
