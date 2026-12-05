@@ -106,6 +106,13 @@ export const ADDITIVE_ONLY_PATHS = [/^convex\/schema\.ts$/];
 // How long a run's sandbox may go, and /api/improve's maxDuration.
 export const RUN_TIMEOUT_MS = 40 * 60 * 1000;
 export const ROUTE_MAX_MS = 5 * 60 * 1000;
+// The saved sandbox code runs start from (lib/improve-snapshot.ts): main cloned, bun and its
+// dependencies installed. Rebuilt in the background once it's older than SNAPSHOT_MAX_AGE_MS;
+// each one expires on its own after SNAPSHOT_KEEP_MS. A run's own `bun install` catches up with
+// whatever changed since, so a stale one only costs a few seconds.
+export const SNAPSHOT_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+export const SNAPSHOT_KEEP_MS = 3 * 24 * 60 * 60 * 1000;
+export const SNAPSHOT_LEASE_MS = 10 * 60 * 1000; // one rebuild at a time
 // When improvements.reapStale gives up on a run still queued or running.
 export const STALE_AFTER_MS = RUN_TIMEOUT_MS + ROUTE_MAX_MS + 2 * 60 * 1000;
 

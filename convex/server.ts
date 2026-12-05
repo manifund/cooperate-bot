@@ -2,9 +2,15 @@
 // app/improvements/actions.ts), guarded by CONVEX_SERVER_SECRET. The sandbox never has it.
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, type MutationCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { applyReport } from "./improvements";
-import { AGENT_MODEL, GLOBAL_DAILY_LIMIT, hashRunToken } from "./lib/improve";
+import {
+  AGENT_MODEL,
+  GLOBAL_DAILY_LIMIT,
+  SNAPSHOT_LEASE_MS,
+  SNAPSHOT_MAX_AGE_MS,
+  hashRunToken,
+} from "./lib/improve";
 import { checkServerSecret } from "./lib/viewer";
 import schema from "./schema";
 
@@ -175,5 +181,78 @@ export const reportImprovement = mutation({
     checkServerSecret(secret);
     const r = await ctx.db.get(id);
     if (r) await applyReport(ctx, r, { step, fail, patch });
+  },
+});
+
+// The saved sandbox code runs start from (lib/improve-snapshot.ts).
+const baseRow = (ctx: QueryCtx) =>
+  ctx.db
+    .query("sandboxSnapshots")
+    .withIndex("by_key", (q) => q.eq("key", "base"))
+    .unique();
+
+// The snapshot to start from, or null if there isn't a usable one (none yet, or about to expire).
+export const baseSnapshot = query({
+  args: { secret: v.string() },
+  handler: async (ctx, { secret }) => {
+    checkServerSecret(secret);
+    const row = await baseRow(ctx);
+    if (!row?.snapshotId) return null;
+    // Leave a margin so it can't expire between here and the sandbox starting from it.
+    if (row.expiresAt && row.expiresAt < Date.now() + 60 * 60 * 1000) return null;
+    return { snapshotId: row.snapshotId, commit: row.commit ?? null, builtAt: row.builtAt ?? 0 };
+  },
+});
+
+// True if the snapshot should be rebuilt (missing or older than SNAPSHOT_MAX_AGE_MS) and no
+// other rebuild is going; the caller then holds the lease until saveSnapshot or it runs out.
+export const claimSnapshotRefresh = mutation({
+  args: { secret: v.string() },
+  handler: async (ctx, { secret }) => {
+    checkServerSecret(secret);
+    const now = Date.now();
+    const row = await baseRow(ctx);
+    const fresh = row?.snapshotId && row.builtAt && now - row.builtAt < SNAPSHOT_MAX_AGE_MS;
+    if (fresh) return false;
+    if (row?.refreshingSince && now - row.refreshingSince < SNAPSHOT_LEASE_MS) return false;
+    if (row) await ctx.db.patch(row._id, { refreshingSince: now });
+    else await ctx.db.insert("sandboxSnapshots", { key: "base", refreshingSince: now });
+    return true;
+  },
+});
+
+// A rebuild finished (with its snapshot) or gave up (without one, keeping the old snapshot).
+export const saveSnapshot = mutation({
+  args: {
+    secret: v.string(),
+    snapshot: v.optional(
+      v.object({ snapshotId: v.string(), commit: v.string(), expiresAt: v.optional(v.number()) }),
+    ),
+  },
+  handler: async (ctx, { secret, snapshot }) => {
+    checkServerSecret(secret);
+    const row = await baseRow(ctx);
+    if (!row) return;
+    await ctx.db.patch(row._id, {
+      refreshingSince: undefined,
+      ...(snapshot ? { ...snapshot, builtAt: Date.now() } : {}),
+    });
+  },
+});
+
+// A run couldn't start from this snapshot (deleted or expired early): stop handing it out, so
+// the next run starts from git and rebuilds it.
+export const dropSnapshot = mutation({
+  args: { secret: v.string(), snapshotId: v.string() },
+  handler: async (ctx, { secret, snapshotId }) => {
+    checkServerSecret(secret);
+    const row = await baseRow(ctx);
+    if (row?.snapshotId === snapshotId)
+      await ctx.db.patch(row._id, {
+        snapshotId: undefined,
+        commit: undefined,
+        builtAt: undefined,
+        expiresAt: undefined,
+      });
   },
 });
