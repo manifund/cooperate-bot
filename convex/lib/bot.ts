@@ -31,6 +31,7 @@ export async function insertMessage(
     parentId?: Id<"messages">;
     improvementId?: Id<"improvements">;
     images?: Id<"_storage">[];
+    agentName?: string;
   },
 ) {
   if (args.parentId) {

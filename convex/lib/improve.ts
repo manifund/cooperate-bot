@@ -81,8 +81,8 @@ export const HELP = [
 // merge review, which reads those files whole.
 export const SENSITIVE_PATHS = [
   /^convex\/auth/,
-  /^convex\/(server|runner|improvements|http|crons|convex\.config)\.ts$/,
-  /^convex\/lib\/(viewer|improve|email)\.ts$/,
+  /^convex\/(server|runner|improvements|http|crons|convex\.config|mcp|agents|agentTools)\.ts$/,
+  /^convex\/lib\/(viewer|improve|email|tools)\.ts$/,
   /^app\/api\//,
   /^app\/improvements\/actions\.ts$/,
   /^lib\/(auth-server|auth-client|github|improve-[\w-]+|time-limit|server-secret)\.ts$/,

@@ -12,7 +12,7 @@ export type Comment = Doc<"memoComments"> & {
   author: { name: string; image?: string } | null;
 };
 
-// A comment thread. Human comments are pink (agents, when they arrive, are blue).
+// A comment thread. Human comments are pink; agents' (written over MCP) are blue.
 export function Thread({
   root,
   replies,
@@ -35,12 +35,13 @@ export function Thread({
   const comment = useMutation(api.memos.comment);
   const setResolved = useMutation(api.memos.setResolved);
   const [replying, setReplying] = useState(false);
+  const agent = !!root.agentName;
   return (
     <div
       onClick={onFocus}
-      className={`border-human rounded-[14px] border-[1.5px] p-4 text-[15px] leading-normal ${
-        root.resolved ? "bg-white opacity-70" : "bg-human-tint"
-      } ${active ? "ring-human-tint-2 ring-4" : ""} ${onFocus ? "cursor-pointer" : ""}`}
+      className={`${agent ? "border-agent" : "border-human"} rounded-[14px] border-[1.5px] p-4 text-[15px] leading-normal ${
+        root.resolved ? "bg-white opacity-70" : agent ? "bg-agent-tint" : "bg-human-tint"
+      } ${active ? (agent ? "ring-agent-tint-2" : "ring-human-tint-2") + " ring-4" : ""} ${onFocus ? "cursor-pointer" : ""}`}
     >
       <CommentBody
         c={root}
@@ -51,7 +52,10 @@ export function Thread({
         canReact={canReply}
       />
       {replies.map((r) => (
-        <div key={r._id} className="border-human mt-3 border-l-2 pl-3">
+        <div
+          key={r._id}
+          className={`${r.agentName ? "border-agent" : "border-human"} mt-3 border-l-2 pl-3`}
+        >
           <CommentBody c={r} myProfileId={myProfileId} reactions={reactions} canReact={canReply} />
         </div>
       ))}
@@ -113,14 +117,19 @@ function CommentBody({
     <div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <Avatar name={c.author?.name ?? "?"} image={c.author?.image} size={22} />
-        <span className="font-bold">{c.author?.name ?? "Someone"}</span>
+        <span className={`font-bold ${c.agentName ? "text-agent-text" : ""}`}>
+          {c.author?.name ?? "Someone"}
+          {c.agentName && `’s ${c.agentName}`}
+        </span>
         {quote ? (
           <span className="text-muted min-w-0 truncate text-sm">
             on “{quote.length > 40 ? quote.slice(0, 40) + "…" : quote}”
             {orphaned && " (text removed)"}
           </span>
         ) : (
-          <span className="text-muted font-mono text-xs">human</span>
+          <span className={`font-mono text-xs ${c.agentName ? "text-agent-text" : "text-muted"}`}>
+            {c.agentName ? "agent" : "human"}
+          </span>
         )}
         {myProfileId === c.authorId && (
           <button

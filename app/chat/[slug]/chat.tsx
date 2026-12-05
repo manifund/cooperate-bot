@@ -240,6 +240,7 @@ function MessageList({
           !m.improvementId &&
           !prev.replyCount &&
           prev.authorId === m.authorId &&
+          prev.agentName === m.agentName &&
           m._creationTime - prev._creationTime < 5 * 60_000;
         return (
           <li key={m._id}>
@@ -272,7 +273,9 @@ function MessageRow({
   canReply?: boolean;
 }) {
   const bot = !!m.author?.bot;
-  const name = m.author?.name ?? "Someone";
+  // Sent by the author's agent over MCP: "Austin's Claude", in blue.
+  const agent = bot || !!m.agentName;
+  const name = `${m.author?.name ?? "Someone"}${m.agentName ? `’s ${m.agentName}` : ""}`;
   const { pattern, myId, myName } = useContext(MentionsContext);
   const remove = useMutation(api.chat.remove);
   const mine = !!myId && m.authorId === myId && !m.improvementId && !m.replyCount;
@@ -292,13 +295,13 @@ function MessageRow({
         ) : bot ? (
           <Logo size={36} />
         ) : (
-          <Avatar name={name} image={m.author?.image} size={36} />
+          <Avatar name={m.author?.name ?? "Someone"} image={m.author?.image} size={36} />
         )}
       </div>
       <div className="min-w-0">
         {!grouped && (
           <p className="flex items-baseline gap-2 leading-tight">
-            <span className={`font-semibold ${bot ? "text-agent-text" : ""}`}>{name}</span>
+            <span className={`font-semibold ${agent ? "text-agent-text" : ""}`}>{name}</span>
             <time className="text-muted text-xs">{clock(m._creationTime)}</time>
             {canThread && threadHref && (
               <Link

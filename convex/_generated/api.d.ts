@@ -8,6 +8,8 @@
  * @module
  */
 
+import type * as agentTools from "../agentTools.js";
+import type * as agents from "../agents.js";
 import type * as auth from "../auth.js";
 import type * as chat from "../chat.js";
 import type * as crons from "../crons.js";
@@ -19,7 +21,9 @@ import type * as lib_email from "../lib/email.js";
 import type * as lib_improve from "../lib/improve.js";
 import type * as lib_improveLogs from "../lib/improveLogs.js";
 import type * as lib_profiles from "../lib/profiles.js";
+import type * as lib_tools from "../lib/tools.js";
 import type * as lib_viewer from "../lib/viewer.js";
+import type * as mcp from "../mcp.js";
 import type * as memos from "../memos.js";
 import type * as profiles from "../profiles.js";
 import type * as runner from "../runner.js";
@@ -33,6 +37,8 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  agentTools: typeof agentTools;
+  agents: typeof agents;
   auth: typeof auth;
   chat: typeof chat;
   crons: typeof crons;
@@ -44,7 +50,9 @@ declare const fullApi: ApiFromModules<{
   "lib/improve": typeof lib_improve;
   "lib/improveLogs": typeof lib_improveLogs;
   "lib/profiles": typeof lib_profiles;
+  "lib/tools": typeof lib_tools;
   "lib/viewer": typeof lib_viewer;
+  mcp: typeof mcp;
   memos: typeof memos;
   profiles: typeof profiles;
   runner: typeof runner;

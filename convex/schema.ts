@@ -93,6 +93,7 @@ export default defineSchema({
     quote: v.optional(v.string()),
     parentId: v.optional(v.id("memoComments")),
     resolved: v.optional(v.boolean()),
+    agentName: v.optional(v.string()), // written by the author's agent over MCP
   })
     .index("by_memo", ["memoId"])
     .index("by_memo_anchor", ["memoId", "anchorId"]),
@@ -135,6 +136,7 @@ export default defineSchema({
     lastReplyAt: v.optional(v.number()),
     improvementId: v.optional(v.id("improvements")), // the bot's live card for a run
     images: v.optional(v.array(v.id("_storage"))), // attached images (convex/files.ts)
+    agentName: v.optional(v.string()), // sent by the author's agent over MCP: "<author>'s <agentName>"
   })
     .index("by_channel", ["channelId"])
     .index("by_channel_parent", ["channelId", "parentId"])
@@ -192,6 +194,19 @@ export default defineSchema({
     expiresAt: v.optional(v.number()),
     refreshingSince: v.optional(v.number()), // a rebuild is going (SNAPSHOT_LEASE_MS)
   }).index("by_key", ["key"]),
+
+  // Keys people make on /agents so their AI can use the MCP server (convex/mcp.ts) as their
+  // labelled delegate. Only the SHA-256 of the key is kept.
+  agentKeys: defineTable({
+    profileId: v.id("profiles"),
+    name: v.string(), // the agent's name, e.g. "Claude": shows as "<person>'s Claude"
+    keyHash: v.string(),
+    prefix: v.string(), // the first characters, to tell keys apart
+    lastUsedAt: v.optional(v.number()),
+    revokedAt: v.optional(v.number()),
+  })
+    .index("by_hash", ["keyHash"])
+    .index("by_profile", ["profileId"]),
 
   // What each run did, step by step, for /improvements/<number>.
   improvementLogs: defineTable({
