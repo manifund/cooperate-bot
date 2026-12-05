@@ -77,28 +77,17 @@ export const HELP = [
   ["!help", "This list."],
 ] as const;
 
-// Paths a change can't touch and still merge without review. Other server code is left to the
-// merge review, which reads those files whole.
+// Paths a change can't touch and still merge without review: only what guards secrets and
+// sign-in (the sandbox boundary, the server secret, GitHub credentials, auth, agent keys).
+// Everything else, @bot's own tools and prompts included, is left to the merge review.
 export const SENSITIVE_PATHS = [
   /^convex\/auth/,
-  /^convex\/(server|runner|improvements|http|crons|convex\.config|mcp|agents|agentTools)\.ts$/,
-  /^convex\/lib\/(viewer|improve|email|tools)\.ts$/,
+  /^convex\/(server|runner|agents)\.ts$/,
+  /^convex\/lib\/(viewer|improve)\.ts$/, // improve.ts holds this list and the merge policy
   /^app\/api\//,
-  /^app\/improvements\/actions\.ts$/,
-  /^lib\/(auth-server|auth-client|github|improve-[\w-]+|time-limit|server-secret)\.ts$/,
-  /^scripts\/improve-runner(\/|\.ts$)/,
-  /^\.github\//,
-  /^(?!CLAUDE\.md$)(.*\/)?(CLAUDE|AGENTS)(\.local)?\.md$/,
-  /^AGENTS\.md$/,
-  /^\.claude\//,
-  /^package\.json$/,
-  /^bun\.lock$/,
-  /^(next|postcss|tailwind|eslint)\.config\.[cm]?[jt]s$/,
-  /^(src\/)?(instrumentation|middleware|proxy)(-client)?\.[cm]?[jt]sx?$/,
-  /^(vercel|convex|tsconfig|convex\/tsconfig)\.json$/,
-  /^(bunfig\.toml|\.npmrc|\.gitmodules)$/,
-  /(^|\/)\.gitattributes$/,
+  /^lib\/(auth-server|auth-client|github|server-secret|improve-finish)\.ts$/,
   /(^|\/)\.env/,
+  /^\.github\//,
 ];
 
 // Paths that merge without review only when their diff adds lines and removes none (new
