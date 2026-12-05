@@ -2,10 +2,11 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { insertMessage } from "./lib/bot";
-import { BOT_NAME, mentionsBot } from "./lib/improve";
+import { AUTO_REPLY_CHANNELS, BOT_NAME, mentionsBot } from "./lib/improve";
 import { loadProfiles } from "./lib/profiles";
 import { getViewer, requireParticipant } from "./lib/viewer";
 import { requireOwnUploads } from "./files";
+import { internal } from "./_generated/api";
 import { startFromMessage } from "./improvements";
 
 export const channels = query({
@@ -136,6 +137,15 @@ export async function sendMessage(
       parentId,
       text,
     });
+  else if (text && !me.bot) {
+    // In some channels the bot also answers messages that seem meant for it without @bot.
+    const channel = await ctx.db.get(channelId);
+    if (channel && AUTO_REPLY_CHANNELS.includes(channel.slug))
+      await ctx.scheduler.runAfter(0, internal.improvements.checkAddressed, {
+        messageId,
+        isAdmin,
+      });
+  }
   return messageId;
 }
 
