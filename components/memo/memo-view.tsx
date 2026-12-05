@@ -7,12 +7,15 @@ import { useMutation, useQuery } from "convex/react";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
 import { EventCard } from "@/components/event-card";
+import { HereNow } from "@/components/here-now";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { event } from "@/lib/event";
+import { usePresence, type Crowd } from "@/lib/presence";
 import type { Comment } from "./comments";
 import { MemoEditor, type SaveStatus, type Selection } from "./editor";
 import { MemoSidebar, memoLabel } from "./memo-sidebar";
+import type { RemoteCursor } from "./presence-cursors";
 import { ReactChips } from "./reactions";
 import { AgentTab, CommentsList, SidePanelTabs } from "./side-panel";
 
@@ -42,6 +45,17 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
   const [tab, setTab] = useState<"comments" | "agent">("comments");
 
   const editable = canEditBody && mode === "editing";
+
+  // The homepage and /memos/home are the same room: an organizer editing the homepage
+  // shows up, caret and all, for everyone reading it.
+  const presence = usePresence(`memo:${memo._id}`);
+  const cursors = useMemo(
+    () =>
+      presence.others.flatMap((r): RemoteCursor[] =>
+        r.name && r.cursor ? [{ session: r.session, name: r.name, cursor: r.cursor }] : [],
+      ),
+    [presence.others],
+  );
 
   const onSave = useCallback(
     async (body: string, text: string) => {
@@ -128,6 +142,8 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
         onAnchorsChange={setAnchors}
         onStatus={setStatus}
         flushRef={flushRef}
+        cursors={cursors}
+        onCursor={presence.setCursor}
       />
       {canCommentInline && selection && !pending && (
         <button
@@ -184,6 +200,11 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
           <h1 className="mb-7 text-[clamp(52px,5.4vw,92px)] leading-[0.92] font-black tracking-[-0.045em]">
             {memo.title}
           </h1>
+          {(presence.crowd.named.length > 0 || presence.crowd.anonymous > 0) && (
+            <div className="-mt-3 mb-7">
+              <HereNow crowd={presence.crowd} />
+            </div>
+          )}
           {editorEl}
           <div className="mt-8">{reacts}</div>
           <p className="text-muted mt-8 text-base">
@@ -218,6 +239,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
         setMode={setMode}
         myProfileId={myProfileId}
         isAdmin={!!me?.isAdmin}
+        crowd={presence.crowd}
       />
       <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_380px]">
         <aside className="border-line hidden border-r p-5 lg:block">
@@ -292,6 +314,7 @@ function DocHeader({
   setMode,
   myProfileId,
   isAdmin,
+  crowd,
 }: {
   memo: MemoDoc;
   canEdit: boolean;
@@ -299,6 +322,7 @@ function DocHeader({
   setMode: (m: "editing" | "reading") => void;
   myProfileId?: Id<"profiles">;
   isAdmin: boolean;
+  crowd: Crowd;
 }) {
   const publish = useMutation(api.memos.publish);
   const canPublish = memo.draft && (memo.authorId === myProfileId || isAdmin);
@@ -311,7 +335,8 @@ function DocHeader({
         <span className="text-muted">/</span>{" "}
         {memo.draft ? memo.title : memoLabel({ ...memo, home: !!memo.home })}
       </p>
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex items-center gap-4">
+        <HereNow crowd={crowd} />
         {canEdit && (
           <label className="text-muted flex items-center gap-2">
             Mode

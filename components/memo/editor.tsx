@@ -4,13 +4,16 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, type RefObject } from "react";
+import type { Cursor } from "@/lib/presence";
 import { CommentMark } from "./comment-mark";
+import { PresenceCursors, setRemoteCursors, type RemoteCursor } from "./presence-cursors";
 
 export type Selection = { from: number; to: number; quote: string; top: number };
 export type SaveStatus = "saved" | "saving" | "error";
 
 // The memo body. Editors' changes save on a short debounce (last write wins); changes
-// from others load in whenever this person isn't mid-edit.
+// from others load in whenever this person isn't mid-edit. Other people's carets and
+// pointers are drawn in (presence-cursors.ts), and this person's go out through onCursor.
 export function MemoEditor({
   body,
   editable,
@@ -21,6 +24,8 @@ export function MemoEditor({
   onAnchorsChange,
   onStatus,
   flushRef,
+  cursors,
+  onCursor,
 }: {
   body: string;
   editable: boolean;
@@ -31,6 +36,8 @@ export function MemoEditor({
   onAnchorsChange: (ids: string[]) => void;
   onStatus: (s: SaveStatus) => void;
   flushRef: RefObject<(() => Promise<void>) | null>;
+  cursors: RemoteCursor[];
+  onCursor: (c: Cursor | undefined) => void;
 }) {
   const wrapper = useRef<HTMLDivElement>(null);
   const synced = useRef(body); // the last body we know the server has
@@ -44,6 +51,7 @@ export function MemoEditor({
       StarterKit.configure({ link: { openOnClick: !editable, autolink: true } }),
       Placeholder.configure({ placeholder: "Start writing your memo…" }),
       CommentMark,
+      PresenceCursors,
     ],
     content: parse(body),
     onCreate: ({ editor }) => {
@@ -59,12 +67,38 @@ export function MemoEditor({
       timer.current = setTimeout(() => void flush(editor), 700);
     },
     onSelectionUpdate: ({ editor }) => {
+      shareCaret(editor);
       const { from, to, empty } = editor.state.selection;
       if (empty || !wrapper.current) return onSelect(null);
       const top = editor.view.coordsAtPos(from).top - wrapper.current.getBoundingClientRect().top;
       onSelect({ from, to, quote: editor.state.doc.textBetween(from, to, " "), top });
     },
   });
+
+  // An editor with the cursor in the text shares their caret; anyone else, their pointer.
+  const hasCaret = (ed: Editor) => ed.isEditable && ed.isFocused;
+  function shareCaret(ed: Editor) {
+    if (!hasCaret(ed)) return;
+    const { anchor, head } = ed.state.selection;
+    onCursor({ kind: "caret", from: anchor, to: head });
+  }
+
+  useEffect(() => {
+    if (!editor) return;
+    const onFocus = () => shareCaret(editor);
+    const onBlur = () => onCursor(undefined);
+    editor.on("focus", onFocus);
+    editor.on("blur", onBlur);
+    return () => {
+      editor.off("focus", onFocus);
+      editor.off("blur", onBlur);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, onCursor]);
+
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) setRemoteCursors(editor.view, cursors);
+  }, [editor, cursors]);
 
   async function flush(ed: Editor) {
     if (timer.current) clearTimeout(timer.current);
@@ -115,6 +149,14 @@ export function MemoEditor({
     <div
       ref={wrapper}
       className="memo-prose relative"
+      onMouseMove={(e) => {
+        if (!editor || hasCaret(editor)) return;
+        const hit = editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
+        if (hit) onCursor({ kind: "pointer", from: hit.pos, to: hit.pos });
+      }}
+      onMouseLeave={() => {
+        if (editor && !hasCaret(editor)) onCursor(undefined);
+      }}
       onClick={(e) => {
         const el = (e.target as HTMLElement).closest("[data-comment-id]");
         const id = el?.getAttribute("data-comment-id");

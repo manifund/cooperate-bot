@@ -124,3 +124,81 @@ body:has(.chat-shell) {
   height: 100dvh;
   overflow: hidden;
 }
+
+/* Other people's cursors in a memo (components/memo/presence-cursors.ts). Zero-width, so
+   they never move the text. */
+.presence-caret,
+.presence-pointer {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 1em;
+  vertical-align: text-top;
+  pointer-events: none;
+  user-select: none;
+}
+.presence-caret {
+  height: 1.2em;
+  margin-top: -0.1em;
+  border-left: 2px solid var(--presence);
+  margin-left: -1px;
+}
+.presence-pointer svg {
+  position: absolute;
+  top: 0.15em;
+  left: -1px;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.2));
+}
+.presence-label {
+  position: absolute;
+  left: -2px;
+  bottom: 100%;
+  padding: 1px 6px;
+  border-radius: 6px 6px 6px 0;
+  background: var(--presence);
+  color: #fff;
+  font: 600 11px/1.4 var(--font-sans);
+  white-space: nowrap;
+  letter-spacing: 0;
+  z-index: 5;
+}
+.presence-pointer .presence-label {
+  top: 1.35em;
+  bottom: auto;
+  left: 13px;
+  border-radius: 0 6px 6px 6px;
+}
+
+/* Chat's typing indicator. */
+.typing-dots {
+  display: inline-flex;
+  gap: 2px;
+}
+.typing-dots span {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: typing-dot 1.2s infinite ease-in-out;
+}
+.typing-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes typing-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typing-dots span {
+    animation: none;
+  }
+}
