@@ -21,8 +21,7 @@ const CHANNELS = [
   {
     slug: "site",
     name: "site",
-    description:
-      "Ask @bot to fix or change this site (it works in every channel). Changes it ships are announced here.",
+    description: "@bot listens for feature requests and bugfixes here",
   },
 ];
 
