@@ -1,12 +1,19 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { Avatar } from "@/components/avatar";
+import { PersonCard } from "@/components/people/person-card";
 import { api } from "@/convex/_generated/api";
 
 export default function People() {
   const people = useQuery(api.profiles.people);
   const invited = useQuery(api.invites.publicList);
+  const me = useQuery(api.profiles.me);
+  const myId = me?.profile?.status === "accepted" ? me.profile._id : undefined;
+  // Your own card first, so you can check and edit it.
+  const sorted = people && [
+    ...people.filter((p) => p._id === myId),
+    ...people.filter((p) => p._id !== myId),
+  ];
   return (
     <main className="mx-auto max-w-4xl px-5 py-12">
       <h1 className="text-5xl font-black tracking-[-0.04em]">People</h1>
@@ -19,35 +26,8 @@ export default function People() {
         <p className="text-muted mt-4">No one yet. The list fills in as people RSVP.</p>
       )}
       <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-        {people?.map((p) => (
-          <li
-            key={p._id}
-            id={p._id}
-            className="border-line target:border-agent flex gap-4 rounded-2xl border-[1.5px] bg-white p-5"
-          >
-            <Avatar name={p.name} image={p.image} size={48} />
-            <div className="min-w-0">
-              <p className="text-lg font-semibold">
-                {p.name}
-                {p.attending === "maybe" && (
-                  <span className="bg-surface text-muted ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-medium">
-                    maybe
-                  </span>
-                )}
-              </p>
-              {p.affiliation && <p className="text-muted">{p.affiliation}</p>}
-              {p.bio && <p className="mt-2 font-serif">{p.bio}</p>}
-              {p.url && (
-                <a
-                  href={p.url}
-                  className="text-agent-text mt-2 block truncate text-sm underline"
-                  rel="noopener noreferrer"
-                >
-                  {p.url.replace(/^https?:\/\//, "")}
-                </a>
-              )}
-            </div>
-          </li>
+        {sorted?.map((p) => (
+          <PersonCard key={p._id} p={p} mine={p._id === myId} maybe={p.attending === "maybe"} />
         ))}
       </ul>
 

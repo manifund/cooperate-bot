@@ -1,0 +1,145 @@
+"use client";
+
+import { useMutation } from "convex/react";
+import { ConvexError } from "convex/values";
+import { useState } from "react";
+import { Avatar } from "@/components/avatar";
+import { api } from "@/convex/_generated/api";
+import type { PublicProfile } from "@/convex/lib/profiles";
+
+// One person on /people. Your own card has an Edit button that edits it in place.
+export function PersonCard({
+  p,
+  mine,
+  maybe,
+}: {
+  p: PublicProfile;
+  mine?: boolean;
+  maybe?: boolean; // RSVP'd maybe
+}) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <li
+      id={p._id}
+      className={`target:border-agent flex gap-4 rounded-2xl border-[1.5px] bg-white p-5 ${
+        mine ? "border-ink sm:col-span-2" : "border-line"
+      }`}
+    >
+      <Avatar name={p.name} image={p.image} size={48} />
+      {editing ? (
+        <EditForm p={p} done={() => setEditing(false)} />
+      ) : (
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-lg font-semibold">
+              {p.name}
+              {mine && <span className="text-muted ml-2 text-sm font-normal">(you)</span>}
+              {maybe && (
+                <span className="bg-surface text-muted ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-medium">
+                  maybe
+                </span>
+              )}
+            </p>
+            {mine && (
+              <button
+                onClick={() => setEditing(true)}
+                className="border-ink hover:bg-ink shrink-0 rounded-lg border-[1.5px] px-3 py-1 text-sm font-medium hover:text-white"
+              >
+                Edit
+              </button>
+            )}
+          </div>
+          {p.affiliation && <p className="text-muted">{p.affiliation}</p>}
+          {p.bio && <p className="mt-2 font-serif">{p.bio}</p>}
+          {p.url && (
+            <a
+              href={p.url}
+              className="text-agent-text mt-2 block truncate text-sm underline"
+              rel="noopener noreferrer"
+            >
+              {p.url.replace(/^https?:\/\//, "")}
+            </a>
+          )}
+          {mine && !p.affiliation && !p.bio && !p.url && (
+            <p className="text-muted mt-2 text-sm">
+              Add a line about yourself so people know who you are.
+            </p>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function EditForm({ p, done }: { p: PublicProfile; done: () => void }) {
+  const update = useMutation(api.profiles.updateProfile);
+  const [f, setF] = useState({
+    name: p.name,
+    affiliation: p.affiliation ?? "",
+    url: p.url ?? "",
+    bio: p.bio ?? "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set =
+    (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setF({ ...f, [k]: e.target.value });
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await update(f);
+      done();
+    } catch (err) {
+      setError(err instanceof ConvexError ? String(err.data) : "Couldn't save. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const input =
+    "mt-1 w-full rounded-lg border-[1.5px] border-ink px-3 py-2 font-normal focus:border-agent focus:outline-none";
+  const label = "block text-sm font-medium";
+  return (
+    <form
+      onSubmit={save}
+      onKeyDown={(e) => e.key === "Escape" && done()}
+      className="flex min-w-0 flex-1 flex-col gap-3"
+    >
+      <label className={label}>
+        Name
+        <input required autoFocus value={f.name} onChange={set("name")} className={input} />
+      </label>
+      <label className={label}>
+        Where you work, or what on
+        <input value={f.affiliation} onChange={set("affiliation")} className={input} />
+      </label>
+      <label className={label}>
+        Website
+        <input value={f.url} onChange={set("url")} placeholder="https://" className={input} />
+      </label>
+      <label className={label}>
+        Short bio
+        <textarea rows={3} value={f.bio} onChange={set("bio")} className={input} />
+      </label>
+      {error && <p className="text-reject text-sm">{error}</p>}
+      <div className="flex gap-2">
+        <button
+          disabled={busy}
+          className="bg-ink hover:bg-agent rounded-lg px-4 py-2 font-bold text-white disabled:opacity-50"
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={done}
+          className="text-muted hover:text-ink rounded-lg px-3 py-2 font-medium"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
