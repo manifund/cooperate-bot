@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { memoPath } from "@/lib/memo-path";
 
 type Row = NonNullable<ReturnType<typeof useQuery<typeof api.memos.list>>>[number];
 
-export const memoHref = (m: { home: boolean; slug: string }) => (m.home ? "/" : `/memos/${m.slug}`);
+export const memoHref = (m: { home: boolean; page?: string; slug: string; _id: string }) =>
+  memoPath(m);
 
 // Numbers only order the sidebar; they aren't shown.
 export const memoLabel = (m: { title: string; home: boolean }, markHome = false) =>

@@ -17,12 +17,20 @@ export const event = {
   organizer: { name: "Manifund", url: "https://manifund.org" },
   repoUrl: "https://github.com/manifund/cooperate-bot",
 
-  // Draft program. Sessions point at memos by slug; "open" slots invite proposals.
+  // Memo sessions: each round runs these slots in every room. lib/schedule.ts fills them with
+  // published memos, pinned ones first; the Schedule memo shows the result live.
+  rooms: ["Room A", "Room B"],
+  rounds: [
+    { name: "Round 1", slots: ["2:30", "3:00", "3:30"] },
+    { name: "Round 2", slots: ["4:15", "4:45", "5:15"] },
+  ],
+  // Sessions fixed to a slot, by memo slug. Everything else slots in as it's published.
   sessions: [
     { time: "2:30", room: "Room A", memo: "agentic-wallets" },
     { time: "2:30", room: "Room B", memo: "legal-status-of-acorps" },
     { time: "3:00", room: "Room A", memo: "open-questions-in-deals-with-ai" },
   ],
+  // The day's outline, seeded into the Schedule memo (organizers edit it there afterwards).
   schedule: [
     { time: "2:00", title: "Arrive, coffee, introductions" },
     { time: "2:30", title: "Memo sessions, round 1", note: "Two rooms, 30 minutes each" },

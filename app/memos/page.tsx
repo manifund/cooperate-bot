@@ -28,13 +28,21 @@ const excerptOf = (text: string) =>
 const kindOf = (m: Memo) =>
   m.home
     ? "home"
-    : m.number === undefined && m.sourceUrl
-      ? "mirror"
-      : m.author && !m.author.bot
-        ? "memo"
-        : "stub";
+    : m.page
+      ? "page"
+      : m.number === undefined && m.sourceUrl
+        ? "mirror"
+        : m.author && !m.author.bot
+          ? "memo"
+          : "stub";
 
-const ICONS = { home: HomeIcon, mirror: MirrorIcon, memo: DocIcon, stub: StubIcon };
+const ICONS = {
+  home: HomeIcon,
+  page: HomeIcon,
+  mirror: MirrorIcon,
+  memo: DocIcon,
+  stub: StubIcon,
+};
 
 export default function Memos() {
   const memos = useQuery(api.memos.list);
@@ -78,7 +86,9 @@ function Row({ m }: { m: Memo }) {
       >
         <span
           className={`mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg ${
-            kind === "home" ? "bg-ink text-white" : "bg-surface text-muted group-hover:text-ink"
+            kind === "home" || kind === "page"
+              ? "bg-ink text-white"
+              : "bg-surface text-muted group-hover:text-ink"
           }`}
         >
           <Glyph size={18} />
@@ -135,6 +145,7 @@ function Byline({ m, kind }: { m: Memo; kind: ReturnType<typeof kindOf> }) {
       </span>
     );
   if (kind === "home") return <span>The homepage</span>;
+  if (kind === "page") return <span>The /{m.page} page</span>;
   return (
     <span className="flex items-center gap-1.5">
       <span className="text-human">

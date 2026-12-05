@@ -6,7 +6,9 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { event } from "../lib/event";
-import { fromMarkdown, plainText, toMarkdown } from "../lib/markdown";
+import { isSitePage, memoPath } from "../lib/memo-path";
+import { fromMarkdown, hasSchedule, plainText, SCHEDULE_MARKER, toMarkdown } from "../lib/markdown";
+import { scheduleMarkdown } from "../lib/schedule";
 import { actorValidator, type Actor } from "./agents";
 import { sendMessage } from "./chat";
 import { BOT_NAME } from "./lib/improve";
@@ -34,7 +36,7 @@ function byline(author: { name: string; bot?: boolean } | undefined, agentName?:
   return agentName ? `${author.name}’s ${agentName}` : author.name;
 }
 
-const memoUrl = (m: Doc<"memos">) => `${SITE}${m.home ? "/" : `/memos/${m.slug ?? m._id}`}`;
+const memoUrl = (m: Doc<"memos">) => `${SITE}${memoPath(m)}`;
 
 async function channelBySlug(ctx: QueryCtx, slug: string) {
   const clean = slug.replace(/^#/, "").toLowerCase();
@@ -94,6 +96,22 @@ export const whoami = internalQuery({
   },
 });
 
+// The memo sessions as they're slotted right now (lib/schedule.ts).
+async function sessionsText(ctx: QueryCtx) {
+  const memos = (await ctx.db.query("memos").collect()).map((m) => ({
+    _id: m._id,
+    slug: m.slug ?? m._id,
+    title: m.title,
+    home: m.home,
+    page: m.page,
+    draft: m.status === "draft",
+    number: m.number,
+    sourceUrl: m.sourceUrl,
+    updatedAt: m.updatedAt,
+  }));
+  return scheduleMarkdown(memos, SITE);
+}
+
 export const getEvent = internalQuery({
   args: {},
   handler: async (ctx) => {
@@ -103,8 +121,8 @@ export const getEvent = internalQuery({
       event.tagline,
       `${event.dateLong}, ${event.time}, at ${event.venue}, ${event.address}. ${event.size}. Organized by ${event.organizer.name}.`,
       "",
-      "Draft schedule:",
-      ...event.schedule.map((s) => `- ${s.time} ${s.title}${"note" in s ? ` (${s.note})` : ""}`),
+      `Schedule: ${SITE}/schedule (read_memo "schedule"). Memo sessions so far:`,
+      await sessionsText(ctx),
       "",
       `Pages: ${SITE}/ (home), /memos, /schedule, /people, /chat, /rsvp, /agents, /llms.txt, /improvements.`,
       "Channels:",
@@ -175,6 +193,9 @@ export const readMemo = internalQuery({
       memo.sourceUrl ? `Summary of ${memo.sourceUrl}` : "",
       "",
       toMarkdown(JSON.parse(memo.body)),
+      hasSchedule(JSON.parse(memo.body))
+        ? `\n${SCHEDULE_MARKER} is the live session list; right now it shows:\n${await sessionsText(ctx)}\n`
+        : "",
       memoReacts ? `Reactions: ${memoReacts}` : "",
       comments.length
         ? `## Comments (${comments.length})\n${commentText.join("\n")}`
@@ -448,7 +469,8 @@ export const updateMemo = internalMutation({
   handler: async (ctx, { actor, slug, title, markdown }) => {
     const me = await writer(ctx, actor);
     const memo = await ownMemo(ctx, actor!, slug);
-    if (memo.home && !actor!.isAdmin) throw new ConvexError("Only organizers edit the homepage.");
+    if (isSitePage(memo) && !actor!.isAdmin)
+      throw new ConvexError("Only organizers edit site pages.");
     await ctx.db.patch(memo._id, {
       ...(title?.trim() ? { title: title.trim().slice(0, 200) } : {}),
       ...(markdown !== undefined
@@ -468,7 +490,8 @@ export const editMemo = internalMutation({
   handler: async (ctx, { actor, slug, find, replace }) => {
     const me = await writer(ctx, actor);
     const memo = await ownMemo(ctx, actor!, slug);
-    if (memo.home && !actor!.isAdmin) throw new ConvexError("Only organizers edit the homepage.");
+    if (isSitePage(memo) && !actor!.isAdmin)
+      throw new ConvexError("Only organizers edit site pages.");
     const doc = await replaceMemoText(ctx, memo._id, find, replace);
     await ctx.db.patch(memo._id, { ...doc, updatedAt: Date.now(), updatedBy: me._id });
     return `Edited "${memo.title}": ${memoUrl(memo)}`;

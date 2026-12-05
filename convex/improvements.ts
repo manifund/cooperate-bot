@@ -18,6 +18,8 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { event } from "../lib/event";
+import { memoPath } from "../lib/memo-path";
+import { scheduleMarkdown } from "../lib/schedule";
 import { imageUrls, postAsBot } from "./lib/bot";
 import {
   ADDRESSED_MODEL,
@@ -314,9 +316,13 @@ export const answerContext = internalQuery({
         .filter((m) => m.status !== "draft")
         .map(
           (m) =>
-            `- ${m.title} (${SITE}${m.home ? "/" : `/memos/${m.slug}`})${m.sourceAuthor ? ` by ${m.sourceAuthor}` : ""}: ${m.text.slice(0, 300).replace(/\s+/g, " ")}`,
+            `- ${m.title} (${SITE}${memoPath(m)})${m.sourceAuthor ? ` by ${m.sourceAuthor}` : ""}: ${m.text.slice(0, 300).replace(/\s+/g, " ")}`,
         )
         .join("\n"),
+      sessions: scheduleMarkdown(
+        memos.map((m) => ({ ...m, slug: m.slug ?? m._id, draft: m.status === "draft" })),
+        SITE,
+      ),
       attendees: attendees
         .filter((p) => !p.bot)
         .map((p) => `${p.name}${p.affiliation ? ` (${p.affiliation})` : ""}`)
@@ -361,7 +367,7 @@ export const begin = internalAction({
         `${ANSWER_PROMPT}${c.forced === "answer" ? '\n\nThe person wrote "!chat": answer only, with kind "answer".' : ""}`,
         [
           `About the event:\n${event.name}: ${event.tagline}\n${event.dateLong}, ${event.time}, at ${event.venue}, ${event.address}. ${event.size}. Organized by ${event.organizer.name}. Code: ${event.repoUrl}`,
-          `Draft schedule:\n${event.schedule.map((s) => `- ${s.time} ${s.title}${"note" in s ? ` (${s.note})` : ""}`).join("\n")}`,
+          `Schedule: ${SITE}/schedule is an organizer-edited memo (read_memo "schedule"). Its memo sessions fill in live as memos are published; right now:\n${c.sessions}`,
           `Site pages: ${SITE}/ (home), /memos (memos people read and comment on in sessions; accepted attendees can write them), /schedule, /people, /chat, /rsvp, /agents (for AI agents, and the site's MCP server), /llms.txt (the whole site as text), /improvements (every @bot run).`,
           `Chat channels:\n${c.channels}`,
           `Memos (the start of each; read_memo has the rest):\n${c.memos}`,

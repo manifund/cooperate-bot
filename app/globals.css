@@ -112,6 +112,19 @@
   height: 0;
   pointer-events: none;
 }
+/* The Schedule memo's live block (components/memo/schedule-widget.tsx) opts out of prose. */
+.memo-prose .schedule-view a {
+  color: inherit;
+  text-decoration: none;
+}
+.memo-prose .schedule-view ul,
+.memo-prose .schedule-view ol {
+  list-style: none;
+  padding-left: 0;
+}
+.memo-prose .schedule-view li + li {
+  margin-top: 0;
+}
 /* Inline comment anchors: the memo page adds a pink highlight rule per open thread. */
 .comment-anchor {
   transition: background-color 0.15s;

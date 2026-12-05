@@ -1,16 +1,28 @@
 import type { JSONContent } from "@tiptap/core";
 
+// The Schedule memo's live block (components/memo/schedule-node.ts) on a line of its own.
+// Readers get the slots filled in (pass `schedule`); agents get this marker, which
+// fromMarkdown turns back into the block.
+export const SCHEDULE_MARKER = "[[schedule]]";
+
 // Tiptap JSON to Markdown, for /memos/<slug>.md and /llms.txt.
-export function toMarkdown(doc: JSONContent): string {
-  return blocks(doc.content ?? [], "").trim() + "\n";
+export function toMarkdown(doc: JSONContent, opts: { schedule?: string } = {}): string {
+  return blocks(doc.content ?? [], "", opts).trim() + "\n";
 }
 
-function blocks(nodes: JSONContent[], indent: string): string {
-  return nodes.map((n) => block(n, indent)).join("\n\n");
+export const hasSchedule = (doc: JSONContent) =>
+  (doc.content ?? []).some((n) => n.type === "schedule");
+
+type Opts = { schedule?: string };
+
+function blocks(nodes: JSONContent[], indent: string, opts: Opts = {}): string {
+  return nodes.map((n) => block(n, indent, opts)).join("\n\n");
 }
 
-function block(n: JSONContent, indent: string): string {
+function block(n: JSONContent, indent: string, opts: Opts = {}): string {
   switch (n.type) {
+    case "schedule":
+      return opts.schedule ?? SCHEDULE_MARKER;
     case "heading":
       return `${"#".repeat(Number(n.attrs?.level ?? 2))} ${inline(n.content)}`;
     case "paragraph":
@@ -99,6 +111,11 @@ function parseBlocks(lines: string[]): JSONContent[] {
     const h = /^(#{1,6})\s+(.*)$/.exec(t);
     if (h) {
       out.push({ type: "heading", attrs: { level: h[1].length }, content: parseInline(h[2]) });
+      i++;
+      continue;
+    }
+    if (t === SCHEDULE_MARKER) {
+      out.push({ type: "schedule" });
       i++;
       continue;
     }
