@@ -18,10 +18,6 @@ export const CommentMark = Mark.create({
     return [{ tag: "span[data-comment-id]" }];
   },
   renderHTML({ HTMLAttributes }) {
-    return [
-      "span",
-      mergeAttributes(HTMLAttributes, { class: "comment-anchor" }),
-      0,
-    ];
+    return ["span", mergeAttributes(HTMLAttributes, { class: "comment-anchor" }), 0];
   },
 });

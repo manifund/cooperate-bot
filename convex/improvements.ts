@@ -35,8 +35,7 @@ import { requireAdmin } from "./lib/viewer";
 const DAY = 24 * 60 * 60 * 1000;
 const SITE = process.env.SITE_URL ?? "https://cooperate.bot";
 
-const going = (r: Doc<"improvements">) =>
-  r.status === "queued" || r.status === "running";
+const going = (r: Doc<"improvements">) => r.status === "queued" || r.status === "running";
 
 // Called from chat.send when a message mentions @bot.
 export async function startFromMessage(
@@ -57,8 +56,7 @@ export async function startFromMessage(
   const asked = readRequest(args.text);
   if (asked.problem)
     return await reply(`${asked.problem} Write @bot !help to see what I understand.`);
-  if (asked.help)
-    return await reply(HELP.map(([word, what]) => `${word}: ${what}`).join("\n"));
+  if (asked.help) return await reply(HELP.map(([word, what]) => `${word}: ${what}`).join("\n"));
 
   const since = Date.now() - DAY;
   const recent = await ctx.db
@@ -167,7 +165,9 @@ export const answerContext = internalQuery({
       requester: requester?.name ?? "Someone",
       channel: channels.find((c) => c._id === r.channelId)?.name ?? "chat",
       thread: thread.slice(-40).join("\n\n"),
-      openPr: openPr ? `#${openPr.prNumber} "${openPr.title ?? openPr.request.slice(0, 80)}"` : null,
+      openPr: openPr
+        ? `#${openPr.prNumber} "${openPr.title ?? openPr.request.slice(0, 80)}"`
+        : null,
       memos: memos
         .filter((m) => m.status !== "draft")
         .map(
@@ -216,7 +216,9 @@ export const begin = internalAction({
           `Chat channels:\n${c.channels}`,
           `Memos:\n${c.memos}`,
           `Accepted attendees: ${c.attendees || "none listed yet"}`,
-          c.openPr ? `This thread has an open pull request from an earlier change: ${c.openPr}.` : "",
+          c.openPr
+            ? `This thread has an open pull request from an earlier change: ${c.openPr}.`
+            : "",
           `<thread>\n${c.thread}\n</thread>`,
           `${c.requester} wrote, in #${c.channel}:\n<message>\n${c.request}\n</message>`,
         ]
@@ -236,7 +238,10 @@ export const begin = internalAction({
     else
       await ctx.runMutation(internal.improvements.answered, {
         id,
-        summary: String(out.answer ?? "").trim().slice(0, 4000) || "I’m not sure what to say to that.",
+        summary:
+          String(out.answer ?? "")
+            .trim()
+            .slice(0, 4000) || "I’m not sure what to say to that.",
       });
   },
 });

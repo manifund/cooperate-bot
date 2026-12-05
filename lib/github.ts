@@ -14,8 +14,7 @@ export async function githubToken() {
   if (cached && cached.expires > Date.now() + 5 * 60_000) return cached.token;
   const appId = process.env.GITHUB_APP_ID;
   const key = process.env.GITHUB_APP_PRIVATE_KEY?.replace(/\\n/g, "\n");
-  if (!appId || !key)
-    throw new Error("GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY aren’t set.");
+  if (!appId || !key) throw new Error("GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY aren’t set.");
   const jwt = appJwt(appId, key);
   const installation = await gh<{ id: number }>(jwt, `/repos/${REPO}/installation`);
   const res = await gh<{ token: string; expires_at: string }>(
@@ -62,9 +61,7 @@ async function ghText(
   });
   const text = await res.text();
   if (!res.ok)
-    throw new Error(
-      `GitHub ${init.method ?? "GET"} ${path}: ${res.status} ${text.slice(0, 400)}`,
-    );
+    throw new Error(`GitHub ${init.method ?? "GET"} ${path}: ${res.status} ${text.slice(0, 400)}`);
   return text;
 }
 
@@ -140,8 +137,7 @@ export async function closePr(token: string, number: number, branch: string) {
 // --- Commits without git (lib/improve-finish.ts pushes the sandbox's changes this way) ---
 
 export type FileChange =
-  | { path: string; mode: "100644" | "100755"; content: Buffer }
-  | { path: string; deleted: true };
+  { path: string; mode: "100644" | "100755"; content: Buffer } | { path: string; deleted: true };
 
 // The commit a branch points at, or null if there's no such branch.
 export async function branchHead(token: string, branch: string) {
@@ -160,10 +156,7 @@ export async function branchHead(token: string, branch: string) {
 // Whether `sha` is main's head or one of its ancestors.
 export async function isOnMain(token: string, sha: string) {
   try {
-    const res = await gh<{ status: string }>(
-      token,
-      `/repos/${REPO}/compare/${sha}...main`,
-    );
+    const res = await gh<{ status: string }>(token, `/repos/${REPO}/compare/${sha}...main`);
     return res.status === "ahead" || res.status === "identical";
   } catch (err) {
     if (String(err).includes(": 404 ")) return false; // GitHub doesn’t know the commit
@@ -204,14 +197,10 @@ export async function commitFiles(
             type: "blob" as const,
             sha: null,
           };
-        const blob = await gh<{ sha: string }>(
-          token,
-          `/repos/${REPO}/git/blobs`,
-          {
-            method: "POST",
-            body: { content: f.content.toString("base64"), encoding: "base64" },
-          },
-        );
+        const blob = await gh<{ sha: string }>(token, `/repos/${REPO}/git/blobs`, {
+          method: "POST",
+          body: { content: f.content.toString("base64"), encoding: "base64" },
+        });
         return {
           path: f.path,
           mode: f.mode,
@@ -226,18 +215,14 @@ export async function commitFiles(
     method: "POST",
     body: { base_tree: parent.tree.sha, tree },
   });
-  const commit = await gh<{ sha: string }>(
-    token,
-    `/repos/${REPO}/git/commits`,
-    {
-      method: "POST",
-      body: {
-        message: args.message,
-        tree: newTree.sha,
-        parents: args.parents,
-      },
+  const commit = await gh<{ sha: string }>(token, `/repos/${REPO}/git/commits`, {
+    method: "POST",
+    body: {
+      message: args.message,
+      tree: newTree.sha,
+      parents: args.parents,
     },
-  );
+  });
   if (await branchHead(token, args.branch))
     await gh(token, `/repos/${REPO}/git/refs/heads/${args.branch}`, {
       method: "PATCH",

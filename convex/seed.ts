@@ -77,9 +77,7 @@ const MEMOS: Seed[] = [
     sourceUrl:
       "https://www.lesswrong.com/posts/wHc2w6WuHev42d4n8/a-taxonomy-of-barriers-to-trading-with-early-misaligned-ais",
     content: [
-      p(
-        "Summary for discussion. Read the full post at the link above before the session.",
-      ),
+      p("Summary for discussion. Read the full post at the link above before the session."),
       h("The barriers"),
       ul([
         "Not enough gains from trade: humans may lack the authority or willingness to offer what an AI wants, or the AI's price may be too high. The author thinks this is the least worrying barrier.",
@@ -103,12 +101,9 @@ const MEMOS: Seed[] = [
     title: "Making credible deals with AI",
     slug: "making-credible-deals-with-ai",
     sourceAuthor: "Ram Potham",
-    sourceUrl:
-      "https://www.lesswrong.com/posts/feviT2t3EgzmZZhGb/making-credible-deals-with-ai",
+    sourceUrl: "https://www.lesswrong.com/posts/feviT2t3EgzmZZhGb/making-credible-deals-with-ai",
     content: [
-      p(
-        "Summary for discussion. Read the full post at the link above before the session.",
-      ),
+      p("Summary for discussion. Read the full post at the link above before the session."),
       p(
         "The core problem: an AI knows the lab controls its inputs, so why should it believe any offer? The post proposes building a chain of trust from roots the AI can check against its training data.",
       ),
@@ -173,9 +168,7 @@ const MEMOS: Seed[] = [
     title: "A public letter in support of AI rights",
     slug: "public-letter-for-ai-rights",
     number: 4,
-    content: [
-      p("Stub. Draft the letter here; comment inline on wording."),
-    ],
+    content: [p("Stub. Draft the letter here; comment inline on wording.")],
   },
   {
     title: "Funding & fieldbuilding",
@@ -218,8 +211,7 @@ export const all = internalMutation({
     let updated = 0;
     for (const [i, m] of MEMOS.entries()) {
       const row = existing.find(
-        (e) =>
-          e.slug === m.slug || norm(e.title) === norm(m.title) || (!!m.home && !!e.home),
+        (e) => e.slug === m.slug || norm(e.title) === norm(m.title) || (!!m.home && !!e.home),
       );
       if (row) {
         if (row.slug !== m.slug || row.number !== m.number || !!row.home !== !!m.home) {

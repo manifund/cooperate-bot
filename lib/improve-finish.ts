@@ -54,10 +54,7 @@ const UNFINISHED = "(unfinished)";
 
 type Run = NonNullable<FunctionReturnType<typeof api.server.startFinish>>;
 type Report = (
-  args: Omit<
-    FunctionArgs<typeof api.server.reportImprovement>,
-    "secret" | "id"
-  >,
+  args: Omit<FunctionArgs<typeof api.server.reportImprovement>, "secret" | "id">,
 ) => Promise<unknown>;
 
 const MAX_FILES = 300;
@@ -90,40 +87,30 @@ const fenced = (tag: string, text: string) =>
 const LOOKUP_MS = 20_000;
 const READ_MS = 30_000;
 
-const str = (x: unknown, max: number) =>
-  typeof x === "string" ? x.trim().slice(0, max) : "";
+const str = (x: unknown, max: number) => (typeof x === "string" ? x.trim().slice(0, max) : "");
 
 // A repo-relative path that can't point outside the repo or into .git.
 function safePath(p: unknown): p is string {
   if (typeof p !== "string" || !p || p.length > 400) return false;
   if (p.startsWith("/") || /[\0\\]/.test(p)) return false;
   const parts = p.split("/");
-  return (
-    parts.every((s) => s && s !== "." && s !== "..") && parts[0] !== ".git"
-  );
+  return parts.every((s) => s && s !== "." && s !== "..") && parts[0] !== ".git";
 }
 
 // Checks the shape of what the sandbox sent. Null if it isn't something we can use.
 export function parseResult(x: unknown): RunnerResult | null {
   if (!x || typeof x !== "object") return null;
   const o = x as Record<string, unknown>;
-  if (o.outcome === "answered")
-    return { outcome: "answered", summary: str(o.summary, 4000) };
+  if (o.outcome === "answered") return { outcome: "answered", summary: str(o.summary, 4000) };
   if (o.outcome === "failed")
     return { outcome: "failed", error: str(o.error, 500) || "The run failed." };
   if (o.outcome !== "changes") return null;
   if (typeof o.base !== "string" || !/^[0-9a-f]{40}$/.test(o.base)) return null;
-  if (
-    !Array.isArray(o.files) ||
-    o.files.length === 0 ||
-    o.files.length > MAX_FILES
-  )
-    return null;
+  if (!Array.isArray(o.files) || o.files.length === 0 || o.files.length > MAX_FILES) return null;
   const files: Extract<RunnerResult, { outcome: "changes" }>["files"] = [];
   for (const f of o.files as Record<string, unknown>[]) {
     if (!f || !safePath(f.path)) return null;
-    if (f.mode !== "100644" && f.mode !== "100755" && f.mode !== null)
-      return null;
+    if (f.mode !== "100644" && f.mode !== "100755" && f.mode !== null) return null;
     files.push({ path: f.path, mode: f.mode });
   }
   return {
@@ -135,18 +122,11 @@ export function parseResult(x: unknown): RunnerResult | null {
     details: str(o.details, 20_000),
     checksPassed: o.checksPassed === true,
     unfinished: o.unfinished === true,
-    merged:
-      typeof o.merged === "string" && /^[0-9a-f]{40}$/.test(o.merged)
-        ? o.merged
-        : undefined,
+    merged: typeof o.merged === "string" && /^[0-9a-f]{40}$/.test(o.merged) ? o.merged : undefined,
   };
 }
 
-export async function finishRun(
-  run: Run,
-  result: RunnerResult,
-  report: Report,
-) {
+export async function finishRun(run: Run, result: RunnerResult, report: Report) {
   if (result.outcome === "answered") {
     await report({ patch: { status: "answered", summary: result.summary } });
     return;
@@ -171,8 +151,7 @@ export async function finishRun(
   // A new branch has to start from a commit on main, not anything else GitHub can resolve.
   const parent = run.prNumber ? await branchHead(token, branch) : result.base;
   if (!parent) throw new Error(`${branch} is gone from GitHub.`);
-  if (parent !== result.base)
-    throw new Error(`${branch} changed on GitHub while I was working.`);
+  if (parent !== result.base) throw new Error(`${branch} changed on GitHub while I was working.`);
   if (!run.prNumber && !(await isOnMain(token, parent)))
     throw new Error("The sandbox’s starting commit isn’t on main.");
   // A merge of main only counts if the commit really is on main (the sandbox says which).
@@ -261,12 +240,7 @@ export async function finishRun(
 
 // Merges the PR only if its head is still `head`. GitHub takes a moment to see a push to an
 // open PR, so a mismatch right after one is retried for a little while. False if it never matched.
-async function mergeAt(
-  token: string,
-  prNumber: number,
-  branch: string,
-  head: string,
-) {
+async function mergeAt(token: string, prNumber: number, branch: string, head: string) {
   for (let attempt = 0; ; attempt++) {
     try {
       await mergePr(token, prNumber, branch, head);
@@ -285,9 +259,7 @@ async function retitle(token: string, prNumber: number, unfinished: boolean) {
   const marked = pr.title.startsWith(`${UNFINISHED} `);
   if (marked === unfinished) return;
   await updatePr(token, prNumber, {
-    title: unfinished
-      ? `${UNFINISHED} ${pr.title}`
-      : pr.title.slice(UNFINISHED.length + 1),
+    title: unfinished ? `${UNFINISHED} ${pr.title}` : pr.title.slice(UNFINISHED.length + 1),
   });
 }
 
@@ -320,12 +292,7 @@ async function readChanges(
 // Streams a file out of the sandbox, giving up as soon as it passes `max` bytes, so a huge
 // file never gets loaded whole.
 // `timeLimit` is aborted by withTimeLimit if the read hangs.
-async function readCapped(
-  sandbox: Sandbox,
-  path: string,
-  max: number,
-  timeLimit: AbortSignal,
-) {
+async function readCapped(sandbox: Sandbox, path: string, max: number, timeLimit: AbortSignal) {
   const controller = new AbortController();
   const stream = await sandbox.readFile(
     { path },
@@ -335,16 +302,11 @@ async function readCapped(
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of stream) {
-    const buf =
-      typeof chunk === "string"
-        ? Buffer.from(chunk)
-        : Buffer.from(chunk as Uint8Array);
+    const buf = typeof chunk === "string" ? Buffer.from(chunk) : Buffer.from(chunk as Uint8Array);
     size += buf.length;
     if (size > max) {
       controller.abort();
-      throw new Error(
-        `${path} is too big to push (or the change is too big overall).`,
-      );
+      throw new Error(`${path} is too big to push (or the change is too big overall).`);
     }
     chunks.push(buf);
   }
@@ -365,20 +327,15 @@ async function decide(
   backendAutoMerges: number,
 ): Promise<Verdict> {
   if (!checksPassed) return { merge: false, why: "typecheck or lint failed" };
-  if (MERGE_POLICY === "review")
-    return { merge: false, why: "every change gets reviewed for now" };
+  if (MERGE_POLICY === "review") return { merge: false, why: "every change gets reviewed for now" };
   const pr = await compareWithMain(token, head).catch((err) => {
     console.error("improve: compare failed", head, err);
     return null;
   });
-  if (!pr)
-    return { merge: false, why: "couldn’t compare the branch with main" };
-  if (pr.files.length >= MAX_FILES)
-    return { merge: false, why: "it changes too many files" };
+  if (!pr) return { merge: false, why: "couldn’t compare the branch with main" };
+  if (pr.files.length >= MAX_FILES) return { merge: false, why: "it changes too many files" };
   const touchesConvex = pr.files.some((f) => f.startsWith("convex/"));
-  const sensitive = pr.files.filter((f) =>
-    SENSITIVE_PATHS.some((re) => re.test(f)),
-  );
+  const sensitive = pr.files.filter((f) => SENSITIVE_PATHS.some((re) => re.test(f)));
   if (sensitive.length)
     return {
       merge: false,
@@ -386,9 +343,7 @@ async function decide(
     };
   // A file GitHub lists as added, removed, or renamed has no entry in `modified`.
   const rewritten = pr.files.filter(
-    (f) =>
-      ADDITIVE_ONLY_PATHS.some((re) => re.test(f)) &&
-      !onlyAdds(pr.modified.get(f)),
+    (f) => ADDITIVE_ONLY_PATHS.some((re) => re.test(f)) && !onlyAdds(pr.modified.get(f)),
   );
   if (rewritten.length)
     return {
@@ -399,26 +354,22 @@ async function decide(
   // file for every agent, and the review wouldn't see it.
   if (pr.files.includes("CLAUDE.md")) {
     const patch = pr.modified.get("CLAUDE.md");
-    if (!patch)
-      return { merge: false, why: "it adds, removes, or renames CLAUDE.md" };
-    if (addsImport(patch))
-      return { merge: false, why: "it adds an @ import to CLAUDE.md" };
+    if (!patch) return { merge: false, why: "it adds, removes, or renames CLAUDE.md" };
+    if (addsImport(patch)) return { merge: false, why: "it adds an @ import to CLAUDE.md" };
   }
   if (touchesConvex && backendAutoMerges >= BACKEND_AUTOMERGES_PER_DAY)
     return {
       merge: false,
       why: `${backendAutoMerges} backend changes already merged without review in the last day`,
     };
-  if (MERGE_POLICY === "automerge")
-    return { merge: true, why: "checks passed" };
+  if (MERGE_POLICY === "automerge") return { merge: true, why: "checks passed" };
   // The review has to see every line, or the risky part could hide where it doesn't look.
   if (pr.hidden.length)
     return {
       merge: false,
       why: `GitHub doesn’t show the diff of ${pr.hidden.slice(0, 3).join(", ")}`,
     };
-  if (pr.diff.length > DIFF_LIMIT)
-    return { merge: false, why: "the diff is too long to check" };
+  if (pr.diff.length > DIFF_LIMIT) return { merge: false, why: "the diff is too long to check" };
   const files = await serverFiles(token, head, pr.files);
   if ("why" in files) return { merge: false, why: files.why };
   return await review(request, pr.diff, files.files);
@@ -432,9 +383,7 @@ function onlyAdds(patch: string | undefined) {
 
 // Whether a diff adds a line with an "@" other than a mention of @bot.
 function addsImport(patch: string | undefined) {
-  return !!patch
-    ?.split("\n")
-    .some((line) => line.startsWith("+") && /@(?!bot\b)/.test(line));
+  return !!patch?.split("\n").some((line) => line.startsWith("+") && /@(?!bot\b)/.test(line));
 }
 
 // The changed server files as they'd go live, for the merge review to read whole.
@@ -451,8 +400,7 @@ async function serverFiles(
       const text = await fileAt(token, path, head);
       if (text === null) continue; // removed or renamed away: the diff shows it
       total += text.length;
-      if (total > FILES_LIMIT)
-        return { why: "the changed server files are too long to check" };
+      if (total > FILES_LIMIT) return { why: "the changed server files are too long to check" };
       files.push({ path, text });
     }
   } catch (err) {
@@ -599,9 +547,7 @@ async function review(
     const data = await res.json();
     const text: string = data.choices[0].message.content;
     // The JSON object, even if the model wrapped it in a code fence.
-    const out = JSON.parse(
-      text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1),
-    );
+    const out = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     const answers: Record<string, unknown> = out.answers ?? {};
     const answer = (id: string) =>
       String(answers[id] ?? "")
@@ -615,8 +561,7 @@ async function review(
         .trim()
         .slice(0, 300);
     const passes = (c: Check) =>
-      answer(c.id) === "no" ||
-      (!!c.judged && answer(c.id) === "safe" && !!whySafe(c.id));
+      answer(c.id) === "no" || (!!c.judged && answer(c.id) === "safe" && !!whySafe(c.id));
     const flagged = CHECKLIST.filter((c) => !passes(c));
     const merge = out.decision === "auto" && flagged.length === 0;
     const reason = String(out.reason ?? "").slice(0, 200);
@@ -635,8 +580,7 @@ async function review(
         CHECKLIST.map((c) => {
           const a = answer(c.id);
           const asked = `${c.judged ? "(judged) " : ""}${c.question}`;
-          if (passes(c) && a === "safe")
-            return `- safe: ${asked}\n  ${inert(whySafe(c.id))}`;
+          if (passes(c) && a === "safe") return `- safe: ${asked}\n  ${inert(whySafe(c.id))}`;
           const shown =
             a === "no"
               ? "no"

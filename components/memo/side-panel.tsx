@@ -55,7 +55,7 @@ export function CommentsList({
               key={f}
               onClick={() => setFilter(f)}
               aria-pressed={filter === f}
-              className="rounded-full border-[1.5px] border-line px-3.5 py-1.5 text-sm capitalize aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
+              className="border-line aria-pressed:border-ink aria-pressed:bg-ink rounded-full border-[1.5px] px-3.5 py-1.5 text-sm capitalize aria-pressed:text-white"
             >
               {f}
             </button>
@@ -64,16 +64,21 @@ export function CommentsList({
       )}
 
       {pending && (
-        <div className="rounded-[14px] border-[1.5px] border-human bg-human-tint p-4">
-          <p className="mb-2 text-sm text-muted">
+        <div className="border-human bg-human-tint rounded-[14px] border-[1.5px] p-4">
+          <p className="text-muted mb-2 text-sm">
             On “{pending.quote.length > 60 ? pending.quote.slice(0, 60) + "…" : pending.quote}”
           </p>
-          <Composer autoFocus placeholder="Your comment" onSubmit={onSubmitPending} onCancel={onCancelPending} />
+          <Composer
+            autoFocus
+            placeholder="Your comment"
+            onSubmit={onSubmitPending}
+            onCancel={onCancelPending}
+          />
         </div>
       )}
 
       {shown.length === 0 && !pending && (
-        <p className="text-[15px] text-muted">
+        <p className="text-muted text-[15px]">
           {filter === "agents"
             ? "No agent comments yet. Agents will post here, labelled with whose they are."
             : filter === "resolved"
@@ -122,13 +127,13 @@ export function SidePanelTabs({
       role="tab"
       aria-selected={tab === id}
       onClick={() => onTab(id)}
-      className="flex-1 border-b-[3px] border-transparent px-3 py-3.5 font-bold aria-selected:border-agent"
+      className="aria-selected:border-agent flex-1 border-b-[3px] border-transparent px-3 py-3.5 font-bold"
     >
       {label}
     </button>
   );
   return (
-    <div role="tablist" className="flex border-b border-line">
+    <div role="tablist" className="border-line flex border-b">
       {t("comments", count ? `Comments (${count})` : "Comments")}
       {t("agent", "Your agent")}
     </div>
@@ -139,9 +144,9 @@ export function AgentTab({ slug }: { slug: string }) {
   const site = typeof window === "undefined" ? "https://cooperate.bot" : window.location.origin;
   return (
     <div className="flex flex-col gap-4 text-[15px] leading-normal">
-      <div className="rounded-[14px] border-[1.5px] border-agent p-4">
+      <div className="border-agent rounded-[14px] border-[1.5px] p-4">
         <p className="font-bold">Your AI can read along now</p>
-        <p className="mt-1 text-muted">Everything here is public, in formats models read well.</p>
+        <p className="text-muted mt-1">Everything here is public, in formats models read well.</p>
         <ul className="mt-3 flex flex-col gap-2 font-mono text-[13px]">
           <li>
             <a href={`/memos/${slug}.md`} className="text-agent-text underline">
@@ -156,8 +161,8 @@ export function AgentTab({ slug }: { slug: string }) {
         </ul>
       </div>
       <p className="text-muted">
-        Next: an MCP server, so your Claude or ChatGPT can draft comments for you to approve,
-        or post under its own name. Others will always see whose agent it is.
+        Next: an MCP server, so your Claude or ChatGPT can draft comments for you to approve, or
+        post under its own name. Others will always see whose agent it is.
       </p>
       <a href="/agents" className="underline">
         How agents take part

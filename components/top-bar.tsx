@@ -25,13 +25,19 @@ export function TopBar() {
     if (needsClaim) void claimOrganizer();
   }, [needsClaim, claimOrganizer]);
   return (
-    <header className="border-b border-line">
+    <header className="border-line border-b">
       <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
-        <Link href="/" className="flex items-center gap-2.5 text-lg font-bold no-underline hover:text-ink">
+        <Link
+          href="/"
+          className="hover:text-ink flex items-center gap-2.5 text-lg font-bold no-underline"
+        >
           <Logo />
           cooperate.bot
         </Link>
-        <nav aria-label="Primary" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[15px] font-medium">
+        <nav
+          aria-label="Primary"
+          className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[15px] font-medium"
+        >
           {NAV.map((n) => (
             <Link
               key={n.href}
@@ -58,7 +64,7 @@ export function TopBar() {
           {status !== "accepted" && (
             <Link
               href="/rsvp"
-              className="rounded-lg bg-ink px-[18px] py-[11px] font-bold text-white no-underline hover:bg-agent hover:text-white"
+              className="bg-ink hover:bg-agent rounded-lg px-[18px] py-[11px] font-bold text-white no-underline hover:text-white"
             >
               RSVP
             </Link>

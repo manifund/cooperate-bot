@@ -61,8 +61,7 @@ export function MemoEditor({
     onSelectionUpdate: ({ editor }) => {
       const { from, to, empty } = editor.state.selection;
       if (empty || !wrapper.current) return onSelect(null);
-      const top =
-        editor.view.coordsAtPos(from).top - wrapper.current.getBoundingClientRect().top;
+      const top = editor.view.coordsAtPos(from).top - wrapper.current.getBoundingClientRect().top;
       onSelect({ from, to, quote: editor.state.doc.textBetween(from, to, " "), top });
     },
   });

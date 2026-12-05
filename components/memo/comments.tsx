@@ -38,9 +38,9 @@ export function Thread({
   return (
     <div
       onClick={onFocus}
-      className={`rounded-[14px] border-[1.5px] border-human p-4 text-[15px] leading-normal ${
+      className={`border-human rounded-[14px] border-[1.5px] p-4 text-[15px] leading-normal ${
         root.resolved ? "bg-white opacity-70" : "bg-human-tint"
-      } ${active ? "ring-4 ring-human-tint-2" : ""} ${onFocus ? "cursor-pointer" : ""}`}
+      } ${active ? "ring-human-tint-2 ring-4" : ""} ${onFocus ? "cursor-pointer" : ""}`}
     >
       <CommentBody
         c={root}
@@ -51,7 +51,7 @@ export function Thread({
         canReact={canReply}
       />
       {replies.map((r) => (
-        <div key={r._id} className="mt-3 border-l-2 border-human pl-3">
+        <div key={r._id} className="border-human mt-3 border-l-2 pl-3">
           <CommentBody c={r} myProfileId={myProfileId} reactions={reactions} canReact={canReply} />
         </div>
       ))}
@@ -115,11 +115,12 @@ function CommentBody({
         <Avatar name={c.author?.name ?? "?"} image={c.author?.image} size={22} />
         <span className="font-bold">{c.author?.name ?? "Someone"}</span>
         {quote ? (
-          <span className="min-w-0 truncate text-sm text-muted">
-            on “{quote.length > 40 ? quote.slice(0, 40) + "…" : quote}”{orphaned && " (text removed)"}
+          <span className="text-muted min-w-0 truncate text-sm">
+            on “{quote.length > 40 ? quote.slice(0, 40) + "…" : quote}”
+            {orphaned && " (text removed)"}
           </span>
         ) : (
-          <span className="font-mono text-xs text-muted">human</span>
+          <span className="text-muted font-mono text-xs">human</span>
         )}
         {myProfileId === c.authorId && (
           <button
@@ -127,7 +128,7 @@ function CommentBody({
               e.stopPropagation();
               void del({ id: c._id });
             }}
-            className="ml-auto text-xs text-muted hover:text-reject"
+            className="text-muted hover:text-reject ml-auto text-xs"
           >
             Delete
           </button>
@@ -198,20 +199,23 @@ export function Composer({
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={onKeyDown}
         placeholder={placeholder}
-        className="field-sizing-content min-h-12 w-full resize-none rounded-[10px] border-[1.5px] border-ink bg-white px-3 py-2.5 text-[15px] focus:border-agent focus:outline-none"
+        className="border-ink focus:border-agent field-sizing-content min-h-12 w-full resize-none rounded-[10px] border-[1.5px] bg-white px-3 py-2.5 text-[15px] focus:outline-none"
       />
-      {error && <p className="text-sm text-reject">{error}</p>}
+      {error && <p className="text-reject text-sm">{error}</p>}
       {(body.trim() || onCancel) && (
         <div className="mt-2 flex gap-2">
           <button
             onClick={submit}
             disabled={busy || !body.trim()}
-            className="rounded-lg bg-ink px-4 py-1.5 text-sm font-bold text-white hover:bg-agent disabled:opacity-40"
+            className="bg-ink hover:bg-agent rounded-lg px-4 py-1.5 text-sm font-bold text-white disabled:opacity-40"
           >
             {submitLabel}
           </button>
           {onCancel && (
-            <button onClick={onCancel} className="rounded-lg px-3 py-1.5 text-sm text-muted hover:text-ink">
+            <button
+              onClick={onCancel}
+              className="text-muted hover:text-ink rounded-lg px-3 py-1.5 text-sm"
+            >
               Cancel
             </button>
           )}

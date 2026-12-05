@@ -31,7 +31,7 @@ export function SignIn({ next: forced }: { next?: string } = {}) {
 
   if (sent)
     return (
-      <p className="mt-8 rounded-xl bg-agent-tint p-4">
+      <p className="bg-agent-tint mt-8 rounded-xl p-4">
         Check {email} for a sign-in link. It expires in 15 minutes.
       </p>
     );
@@ -39,10 +39,8 @@ export function SignIn({ next: forced }: { next?: string } = {}) {
   return (
     <div className="mt-8 space-y-6">
       <button
-        onClick={() =>
-          authClient.signIn.social({ provider: "google", callbackURL: next })
-        }
-        className="w-full rounded-lg border-[1.5px] border-ink px-4 py-2.5 font-bold hover:border-agent hover:text-agent"
+        onClick={() => authClient.signIn.social({ provider: "google", callbackURL: next })}
+        className="border-ink hover:border-agent hover:text-agent w-full rounded-lg border-[1.5px] px-4 py-2.5 font-bold"
       >
         Continue with Google
       </button>
@@ -54,11 +52,11 @@ export function SignIn({ next: forced }: { next?: string } = {}) {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1.5 w-full rounded-lg border-[1.5px] border-ink px-3 py-2.5"
+            className="border-ink mt-1.5 w-full rounded-lg border-[1.5px] px-3 py-2.5"
           />
         </label>
         {error && <p className="text-reject">{error}</p>}
-        <button className="w-full rounded-lg bg-ink px-4 py-2.5 font-bold text-white hover:bg-agent">
+        <button className="bg-ink hover:bg-agent w-full rounded-lg px-4 py-2.5 font-bold text-white">
           Email me a link
         </button>
       </form>

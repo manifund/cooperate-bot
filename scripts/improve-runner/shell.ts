@@ -14,7 +14,10 @@ export function sh(cmd: string, opts: { quiet?: boolean } = {}) {
   const out = opts.quiet ? raw : redact(raw);
   if (!opts.quiet) {
     console.log(`$ ${cmd}\n${out.slice(-4000)}`);
-    log("shell", `$ ${cmd}${r.status === 0 ? "" : ` (exit ${r.status})`}\n${tail(out.trim(), 2500)}`);
+    log(
+      "shell",
+      `$ ${cmd}${r.status === 0 ? "" : ` (exit ${r.status})`}\n${tail(out.trim(), 2500)}`,
+    );
   }
   return { ok: r.status === 0, out };
 }

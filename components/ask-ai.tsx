@@ -16,7 +16,7 @@ export function AskAi() {
   }
 
   return (
-    <section className="mt-8 rounded-2xl bg-agent p-6 text-white">
+    <section className="bg-agent mt-8 rounded-2xl p-6 text-white">
       <div className="flex items-center gap-3">
         <span className="rounded-lg bg-white p-1">
           <AgentGlyph size={26} />
@@ -24,8 +24,8 @@ export function AskAi() {
         <h2 className="text-2xl font-black tracking-[-0.02em]">Let your AI RSVP for you</h2>
       </div>
       <p className="mt-3 leading-snug">
-        It already knows your work. It drafts the answers, you check them, and one link brings
-        them back here, filled in. About a minute.
+        It already knows your work. It drafts the answers, you check them, and one link brings them
+        back here, filled in. About a minute.
       </p>
 
       <div className="mt-5 flex flex-wrap gap-2.5">
@@ -33,7 +33,7 @@ export function AskAi() {
           href={claudeUrl()}
           target="_blank"
           rel="noopener noreferrer"
-          className="rounded-lg bg-white px-5 py-2.5 font-bold text-ink no-underline hover:text-agent"
+          className="text-ink hover:text-agent rounded-lg bg-white px-5 py-2.5 font-bold no-underline"
         >
           RSVP with Claude →
         </a>

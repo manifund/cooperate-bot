@@ -24,7 +24,7 @@ const STATUS: Record<ImprovementCard["status"], string> = {
 export function BotCardById({ id }: { id: Id<"improvements"> }) {
   const card = useQuery(api.improvements.card, { id });
   const me = useQuery(api.profiles.me);
-  if (!card) return <p className="text-sm text-muted">…</p>;
+  if (!card) return <p className="text-muted text-sm">…</p>;
   return <BotCard card={card} isAdmin={!!me?.isAdmin} />;
 }
 
@@ -37,14 +37,17 @@ export function BotCard({ card, isAdmin }: { card: ImprovementCard; isAdmin: boo
         <p className="font-serif text-[1.05rem] leading-snug break-words whitespace-pre-wrap">
           <Linkify text={card.summary ?? ""} />
         </p>
-        <Link href={`/improvements/${card.number}`} className="font-mono text-xs text-muted no-underline">
+        <Link
+          href={`/improvements/${card.number}`}
+          className="text-muted font-mono text-xs no-underline"
+        >
           run #{card.number}
         </Link>
       </div>
     );
   const steps = live ? card.steps.slice(-8) : card.steps;
   return (
-    <div className="mt-1 max-w-xl rounded-xl border border-line bg-surface-2 px-4 py-3 text-[15px]">
+    <div className="border-line bg-surface-2 mt-1 max-w-xl rounded-xl border px-4 py-3 text-[15px]">
       <p className="flex flex-wrap items-center gap-x-2 text-sm">
         <Link href={`/improvements/${card.number}`} className="font-mono no-underline">
           #{card.number}
@@ -64,7 +67,7 @@ export function BotCard({ card, isAdmin }: { card: ImprovementCard; isAdmin: boo
       </p>
       {(live || card.status === "failed") && (
         <details open={live} className="mt-2">
-          <summary className="cursor-pointer text-sm text-muted">
+          <summary className="text-muted cursor-pointer text-sm">
             {card.steps.length} step{card.steps.length === 1 ? "" : "s"}
           </summary>
           <ul className="mt-1 space-y-0.5 text-sm">
@@ -84,7 +87,7 @@ export function BotCard({ card, isAdmin }: { card: ImprovementCard; isAdmin: boo
           <Linkify text={card.summary} />
         </p>
       )}
-      {card.error && <p className="mt-2 text-sm text-reject">{card.error}</p>}
+      {card.error && <p className="text-reject mt-2 text-sm">{card.error}</p>}
       {(card.prUrl || card.previewUrl) && (
         <p className="mt-2 flex flex-wrap gap-x-4 text-sm">
           {card.prUrl && (
@@ -100,7 +103,7 @@ export function BotCard({ card, isAdmin }: { card: ImprovementCard; isAdmin: boo
         </p>
       )}
       {card.status === "pr" && card.verdict && (
-        <p className="mt-1 text-sm text-muted">
+        <p className="text-muted mt-1 text-sm">
           An organizer will look at it: {card.verdict.replace(/^review: /, "")}.
         </p>
       )}
@@ -123,24 +126,24 @@ function AdminButtons({ id }: { id: Id<"improvements"> }) {
       <button
         disabled={pending}
         onClick={() => run(mergeImprovement)}
-        className="rounded-full bg-ink px-3 py-1 text-sm text-white disabled:opacity-50"
+        className="bg-ink rounded-full px-3 py-1 text-sm text-white disabled:opacity-50"
       >
         Merge
       </button>
       <button
         disabled={pending}
         onClick={() => run(closeImprovement)}
-        className="rounded-full border border-line px-3 py-1 text-sm disabled:opacity-50"
+        className="border-line rounded-full border px-3 py-1 text-sm disabled:opacity-50"
       >
         Close
       </button>
-      {error && <span className="text-sm text-reject">{error}</span>}
+      {error && <span className="text-reject text-sm">{error}</span>}
     </div>
   );
 }
 
 function Spinner() {
   return (
-    <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-agent border-t-transparent align-middle" />
+    <span className="border-agent inline-block h-3 w-3 animate-spin rounded-full border-2 border-t-transparent align-middle" />
   );
 }

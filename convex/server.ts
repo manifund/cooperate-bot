@@ -74,7 +74,10 @@ async function otherWork(ctx: MutationCtx, r: Doc<"improvements">) {
       .filter((e) => e.threadId !== r.threadId && e.status === "pr" && e.prNumber)
       .slice(0, 15)
       .map(line),
-    merged: rows.filter((e) => e.status === "merged" && e.prNumber).slice(0, 8).map(line),
+    merged: rows
+      .filter((e) => e.status === "merged" && e.prNumber)
+      .slice(0, 8)
+      .map(line),
   };
 }
 
@@ -92,11 +95,7 @@ async function whoAndWhere(ctx: MutationCtx, r: Doc<"improvements">) {
 }
 
 // The run, if `runToken` is the key for it and it's still going.
-export async function checkRunToken(
-  ctx: MutationCtx,
-  id: Id<"improvements">,
-  runToken: string,
-) {
+export async function checkRunToken(ctx: MutationCtx, id: Id<"improvements">, runToken: string) {
   const r = await ctx.db.get(id);
   if (
     !r ||

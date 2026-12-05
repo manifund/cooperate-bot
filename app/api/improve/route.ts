@@ -97,13 +97,16 @@ export async function POST(req: Request) {
     fail: true,
     patch: {
       status: "failed",
-      error: lastError instanceof TimedOut ? "The sandbox stopped responding." : "Couldn’t start a sandbox.",
+      error:
+        lastError instanceof TimedOut
+          ? "The sandbox stopped responding."
+          : "Couldn’t start a sandbox.",
     },
   });
   return new Response("Couldn't start", { status: 500 });
 
   async function start() {
-    const sb = <T,>(what: string, ms: number, call: (signal: AbortSignal) => Promise<T>) =>
+    const sb = <T>(what: string, ms: number, call: (signal: AbortSignal) => Promise<T>) =>
       withTimeLimit(what, ms, call, by);
     let sandbox: Sandbox | null = null;
     try {
@@ -124,10 +127,9 @@ export async function POST(req: Request) {
       const box = sandbox;
       await report({ patch: { sandboxId: box.name } });
       await sb("writeFiles", CALL_MS, (signal) =>
-        box.writeFiles(
-          [{ path: "/tmp/brief.json", content: Buffer.from(JSON.stringify(brief)) }],
-          { signal },
-        ),
+        box.writeFiles([{ path: "/tmp/brief.json", content: Buffer.from(JSON.stringify(brief)) }], {
+          signal,
+        }),
       );
       const setup = await sb("setup", COMMAND_MS, (signal) =>
         box.runCommand({

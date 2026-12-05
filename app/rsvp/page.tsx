@@ -51,19 +51,19 @@ export default function Rsvp() {
 
   return (
     <main className="mx-auto max-w-xl px-5 py-14 sm:px-8">
-      <p className="font-mono text-[13px] text-muted">
+      <p className="text-muted font-mono text-[13px]">
         {event.date} · {event.time} · {event.venue}, {event.address}
       </p>
       <h1 className="mt-3 text-5xl font-black tracking-[-0.04em]">
         {p?.status === "accepted" ? "You’re going" : "Request an invite"}
       </h1>
-      <p className="mt-3 text-muted">
-        {event.size}. Organizers review every request. Once you’re in, you can comment,
-        react, chat and write memos.
+      <p className="text-muted mt-3">
+        {event.size}. Organizers review every request. Once you’re in, you can comment, react, chat
+        and write memos.
       </p>
 
       {fill ? (
-        <div className="mt-8 rounded-xl bg-agent-tint p-4 text-agent-text">
+        <div className="bg-agent-tint text-agent-text mt-8 rounded-xl p-4">
           <p>
             <span className="font-bold">Your AI filled this in.</span>{" "}
             {me === null
@@ -79,7 +79,9 @@ export default function Rsvp() {
       {me === undefined ? null : me === null ? (
         <div className="mt-8">
           <p className="font-medium">
-            {fill ? "Sign in so we know who’s asking." : "Or do it yourself. First, sign in so we know who’s asking."}
+            {fill
+              ? "Sign in so we know who’s asking."
+              : "Or do it yourself. First, sign in so we know who’s asking."}
           </p>
           <Suspense>
             <SignIn next="/rsvp" />
@@ -130,10 +132,10 @@ const AI_NAMES: Record<string, string> = {
 function FillPreview({ fill }: { fill: Fill }) {
   const rows = FILL_LABELS.filter(([k]) => fill[k]);
   return (
-    <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-agent-tint-2 pt-4 text-ink">
+    <dl className="border-agent-tint-2 text-ink mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t pt-4">
       {rows.map(([k, label]) => (
         <div key={k} className="contents">
-          <dt className="font-medium text-agent-text">{label}</dt>
+          <dt className="text-agent-text font-medium">{label}</dt>
           <dd className="break-words whitespace-pre-line">
             {k === "ai" ? (AI_NAMES[fill.ai!] ?? fill.ai) : fill[k]}
           </dd>
@@ -151,14 +153,28 @@ function Status({ status, onEdit }: { status: string; onEdit: () => void }) {
           <p className="text-lg">Next steps:</p>
           <ul className="flex list-disc flex-col gap-1.5 pl-5">
             <li>
-              <Link href="/memos" className="underline">Comment on a memo</Link>, or{" "}
-              <Link href="/memos/new" className="underline">write one</Link>.
+              <Link href="/memos" className="underline">
+                Comment on a memo
+              </Link>
+              , or{" "}
+              <Link href="/memos/new" className="underline">
+                write one
+              </Link>
+              .
             </li>
             <li>
-              <Link href="/people" className="underline">See who’s coming</Link>.
+              <Link href="/people" className="underline">
+                See who’s coming
+              </Link>
+              .
             </li>
             <li>
-              <a href={calendarUrl()} target="_blank" rel="noopener noreferrer" className="underline">
+              <a
+                href={calendarUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
                 Add it to your calendar
               </a>
               .
@@ -166,15 +182,18 @@ function Status({ status, onEdit }: { status: string; onEdit: () => void }) {
           </ul>
         </>
       ) : status === "requested" ? (
-        <p className="rounded-xl bg-agent-tint p-4">
+        <p className="bg-agent-tint rounded-xl p-4">
           Request received. An organizer will confirm by email. You can read everything meanwhile.
         </p>
       ) : (
-        <p className="rounded-xl bg-surface p-4">
+        <p className="bg-surface rounded-xl p-4">
           We couldn’t fit you in this time. We’ll let you know about future memo sessions.
         </p>
       )}
-      <button onClick={onEdit} className="self-start rounded-lg border-[1.5px] border-ink px-4 py-2 font-medium">
+      <button
+        onClick={onEdit}
+        className="border-ink self-start rounded-lg border-[1.5px] px-4 py-2 font-medium"
+      >
         Edit your profile
       </button>
     </div>
@@ -226,13 +245,14 @@ function RsvpForm({
     }
   }
 
-  const base = "mt-1.5 w-full rounded-lg border-[1.5px] px-3 py-2.5 font-normal focus:border-agent focus:outline-none";
+  const base =
+    "mt-1.5 w-full rounded-lg border-[1.5px] px-3 py-2.5 font-normal focus:border-agent focus:outline-none";
   const input = (k: keyof Fields) =>
     `${base} ${ai(k) ? "border-agent bg-agent-tint text-agent-text" : "border-ink"}`;
   const label = "block font-medium";
   return (
     <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
-      <p className="text-sm text-muted">Signed in as {email}</p>
+      <p className="text-muted text-sm">Signed in as {email}</p>
       <label className={label}>
         Name
         <input required value={f.name} onChange={set("name")} className={input("name")} />
@@ -268,25 +288,40 @@ function RsvpForm({
         </div>
       </fieldset>
       <label className={label}>
-        What would you write a memo about? <span className="font-normal text-muted">(optional)</span>
-        <textarea rows={3} value={f.memoIdea} onChange={set("memoIdea")} className={input("memoIdea")} />
+        What would you write a memo about?{" "}
+        <span className="text-muted font-normal">(optional)</span>
+        <textarea
+          rows={3}
+          value={f.memoIdea}
+          onChange={set("memoIdea")}
+          className={input("memoIdea")}
+        />
       </label>
       <label className={label}>
-        Where you work, or what on <span className="font-normal text-muted">(public)</span>
-        <input value={f.affiliation} onChange={set("affiliation")} className={input("affiliation")} />
+        Where you work, or what on <span className="text-muted font-normal">(public)</span>
+        <input
+          value={f.affiliation}
+          onChange={set("affiliation")}
+          className={input("affiliation")}
+        />
       </label>
       <label className={label}>
-        Website <span className="font-normal text-muted">(public)</span>
-        <input value={f.url} onChange={set("url")} placeholder="https://" className={input("url")} />
+        Website <span className="text-muted font-normal">(public)</span>
+        <input
+          value={f.url}
+          onChange={set("url")}
+          placeholder="https://"
+          className={input("url")}
+        />
       </label>
       <label className={label}>
-        Short bio <span className="font-normal text-muted">(public)</span>
+        Short bio <span className="text-muted font-normal">(public)</span>
         <textarea rows={2} value={f.bio} onChange={set("bio")} className={input("bio")} />
       </label>
       {error && <p className="text-reject">{error}</p>}
       <button
         disabled={busy}
-        className="self-start rounded-lg bg-ink px-5 py-2.5 font-bold text-white hover:bg-agent disabled:opacity-50"
+        className="bg-ink hover:bg-agent self-start rounded-lg px-5 py-2.5 font-bold text-white disabled:opacity-50"
       >
         {isUpdate ? "Save" : "Request invite"}
       </button>

@@ -28,11 +28,11 @@ export default function NewMemo() {
   return (
     <main className="mx-auto max-w-2xl px-5 py-16 sm:px-8">
       <h1 className="text-5xl font-black tracking-[-0.04em]">New memo</h1>
-      <p className="mt-3 text-muted">
+      <p className="text-muted mt-3">
         Sessions are built around memos. Write one, publish it, and it can get a slot.
       </p>
       {me === undefined ? null : !me?.canParticipate ? (
-        <p className="mt-8 rounded-xl bg-surface p-4">
+        <p className="bg-surface mt-8 rounded-xl p-4">
           Accepted attendees can write memos.{" "}
           <Link href="/rsvp" className="underline">
             {me ? "Check your RSVP" : "Request an invite"}
@@ -48,11 +48,11 @@ export default function NewMemo() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="What’s hard about…"
-              className="rounded-lg border-[1.5px] border-ink px-3 py-2.5 font-serif text-xl"
+              className="border-ink rounded-lg border-[1.5px] px-3 py-2.5 font-serif text-xl"
             />
           </label>
           {error && <p className="text-reject">{error}</p>}
-          <button className="self-start rounded-lg bg-ink px-5 py-2.5 font-bold text-white hover:bg-agent">
+          <button className="bg-ink hover:bg-agent self-start rounded-lg px-5 py-2.5 font-bold text-white">
             Start the draft
           </button>
         </form>

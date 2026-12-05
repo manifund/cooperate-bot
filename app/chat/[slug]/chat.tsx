@@ -36,8 +36,8 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
         threadId ? "lg:grid-cols-[200px_1fr_400px]" : ""
       }`}
     >
-      <aside className="border-r border-line px-3 py-6">
-        <p className="px-2 text-sm text-muted">Channels</p>
+      <aside className="border-line border-r px-3 py-6">
+        <p className="text-muted px-2 text-sm">Channels</p>
         <ul className="mt-2 space-y-0.5">
           {channels?.map((c) => (
             <li key={c._id}>
@@ -52,19 +52,19 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
             </li>
           ))}
         </ul>
-        <Link href="/improvements" className="mt-6 block px-2 text-sm text-muted no-underline">
+        <Link href="/improvements" className="text-muted mt-6 block px-2 text-sm no-underline">
           What @bot has done
         </Link>
       </aside>
 
       <section className={`min-h-0 flex-col ${threadId ? "hidden lg:flex" : "flex"}`}>
         {data === null ? (
-          <p className="p-8 text-muted">No channel called #{slug}.</p>
+          <p className="text-muted p-8">No channel called #{slug}.</p>
         ) : (
           <>
-            <header className="border-b border-line px-6 py-4">
+            <header className="border-line border-b px-6 py-4">
               <h1 className="text-lg font-semibold"># {data?.channel.name ?? slug}</h1>
-              <p className="text-sm text-muted">{data?.channel.description}</p>
+              <p className="text-muted text-sm">{data?.channel.description}</p>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
               {data && data.messages.length === 0 && (
@@ -139,7 +139,7 @@ function MessageList({
               {!grouped && (
                 <p>
                   <span className="font-semibold">{m.author?.name ?? "Someone"}</span>{" "}
-                  <time className="text-xs text-muted">{formatTime(m._creationTime)}</time>
+                  <time className="text-muted text-xs">{formatTime(m._creationTime)}</time>
                 </p>
               )}
               {m.improvementId ? (
@@ -153,7 +153,9 @@ function MessageList({
                 <Link
                   href={threadHref(m._id)}
                   className={`text-sm no-underline ${
-                    m.replyCount ? "font-medium text-agent-text" : "text-muted opacity-0 hover:opacity-100 focus:opacity-100"
+                    m.replyCount
+                      ? "text-agent-text font-medium"
+                      : "text-muted opacity-0 hover:opacity-100 focus:opacity-100"
                   }`}
                 >
                   {m.replyCount
@@ -189,10 +191,10 @@ function Thread({
     bottom.current?.scrollIntoView({ block: "end" });
   }, [count, id]);
   return (
-    <section className="flex min-h-0 flex-col border-l border-line">
-      <header className="flex items-center justify-between border-b border-line px-6 py-4">
+    <section className="border-line flex min-h-0 flex-col border-l">
+      <header className="border-line flex items-center justify-between border-b px-6 py-4">
         <h2 className="text-lg font-semibold">Thread</h2>
-        <Link href={closeHref} className="text-sm text-muted no-underline">
+        <Link href={closeHref} className="text-muted text-sm no-underline">
           Close
         </Link>
       </header>
@@ -236,7 +238,7 @@ function Composer({
 
   if (!canPost)
     return (
-      <p className="border-t border-line px-6 py-4 text-muted">
+      <p className="border-line text-muted border-t px-6 py-4">
         {signedIn ? (
           "Chat opens once your RSVP is accepted."
         ) : (
@@ -273,20 +275,20 @@ function Composer({
   }
 
   return (
-    <div className="border-t border-line px-6 py-4">
+    <div className="border-line border-t px-6 py-4">
       <textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={onKeyDown}
         rows={2}
         placeholder={placeholder}
-        className="w-full resize-none rounded-xl border border-line bg-white px-4 py-3 focus:border-agent focus:outline-none"
+        className="border-line focus:border-agent w-full resize-none rounded-xl border bg-white px-4 py-3 focus:outline-none"
       />
-      <p className="mt-1 text-xs text-muted">
+      <p className="text-muted mt-1 text-xs">
         Mention <span className="font-mono">@bot</span> to ask a question or ask for a change to
         this site.
       </p>
-      {error && <p className="mt-1 text-sm text-reject">{error}</p>}
+      {error && <p className="text-reject mt-1 text-sm">{error}</p>}
     </div>
   );
 }

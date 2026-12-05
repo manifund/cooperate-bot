@@ -10,7 +10,9 @@ import { sh } from "./shell";
 // From the clone's node_modules: this file runs from /tmp/improve-runner (see the route).
 async function loadSdk() {
   const path = createRequire(`${ROOT}/package.json`).resolve("@anthropic-ai/claude-agent-sdk");
-  return (await import(pathToFileURL(path).href)) as typeof import("@anthropic-ai/claude-agent-sdk");
+  return (await import(
+    pathToFileURL(path).href
+  )) as typeof import("@anthropic-ai/claude-agent-sdk");
 }
 
 function dirtyFiles() {

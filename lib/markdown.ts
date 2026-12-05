@@ -22,9 +22,7 @@ function block(n: JSONContent, indent: string): string {
           const marker = n.type === "orderedList" ? `${i + 1}. ` : "- ";
           const inner = (li.content ?? [])
             .map((c, j) =>
-              j === 0 && c.type === "paragraph"
-                ? inline(c.content)
-                : block(c, indent + "  "),
+              j === 0 && c.type === "paragraph" ? inline(c.content) : block(c, indent + "  "),
             )
             .join("\n");
           return indent + marker + inner;

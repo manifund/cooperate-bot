@@ -13,7 +13,7 @@ export default function Improvements() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-12">
       <h1 className="text-5xl font-black tracking-[-0.04em]">@bot</h1>
-      <p className="mt-3 max-w-prose text-muted">
+      <p className="text-muted mt-3 max-w-prose">
         Mention @bot in any{" "}
         <Link href="/chat/site" className="underline">
           chat
@@ -32,11 +32,11 @@ export default function Improvements() {
           </div>
         ))}
       </dl>
-      {runs?.length === 0 && <p className="mt-10 text-muted">Nothing yet.</p>}
+      {runs?.length === 0 && <p className="text-muted mt-10">Nothing yet.</p>}
       <ul className="mt-10 space-y-6">
         {runs?.map((r) => (
           <li key={r._id}>
-            <p className="text-sm text-muted">
+            <p className="text-muted text-sm">
               {r.requester?.name ?? "Someone"} in{" "}
               <Link href={r.threadHref} className="underline">
                 #{r.channel ?? "chat"}

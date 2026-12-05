@@ -37,7 +37,8 @@ export function ReactChips({
 }) {
   const toggle = useMutation(api.memos.toggleReaction);
   // On comments, show only reacts someone used, plus the ones you can add.
-  const shown = small && !canReact ? REACTS.filter((r) => reactions.some((x) => x.kind === r.kind)) : REACTS;
+  const shown =
+    small && !canReact ? REACTS.filter((r) => reactions.some((x) => x.kind === r.kind)) : REACTS;
   if (shown.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-2 font-sans">
@@ -50,11 +51,17 @@ export function ReactChips({
             type="button"
             disabled={!canReact}
             aria-pressed={mine}
-            title={who.length ? who.map((r) => r.name).join(", ") : canReact ? undefined : "Accepted attendees can react"}
+            title={
+              who.length
+                ? who.map((r) => r.name).join(", ")
+                : canReact
+                  ? undefined
+                  : "Accepted attendees can react"
+            }
             onClick={() => toggle({ memoId, commentId, kind: kind as Kind })}
-            className={`rounded-full border-[1.5px] border-ink ${
+            className={`border-ink rounded-full border-[1.5px] ${
               small ? "px-2.5 py-0.5 text-xs" : "px-3.5 py-2 text-sm"
-            } ${mine ? "bg-ink text-white" : "bg-white text-ink enabled:hover:border-agent"} disabled:cursor-default`}
+            } ${mine ? "bg-ink text-white" : "text-ink enabled:hover:border-agent bg-white"} disabled:cursor-default`}
           >
             {label}
             {who.length > 0 && <span className="ml-1.5 tabular-nums opacity-70">{who.length}</span>}

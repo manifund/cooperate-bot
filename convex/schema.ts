@@ -105,12 +105,7 @@ export default defineSchema({
     emoji: v.string(), // a react kind (REACT_KINDS); the column name predates named reacts
   })
     .index("by_memo", ["memoId"])
-    .index("by_target_profile_emoji", [
-      "memoId",
-      "commentId",
-      "profileId",
-      "emoji",
-    ]),
+    .index("by_target_profile_emoji", ["memoId", "commentId", "profileId", "emoji"]),
 
   channels: defineTable({
     slug: v.string(),

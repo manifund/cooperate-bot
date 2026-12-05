@@ -90,9 +90,7 @@ export const list = query({
       r.draft ? 0 : r.number !== undefined ? 1 : r.sourceUrl ? 2 : 3;
     return rows.sort(
       (a, b) =>
-        group(a) - group(b) ||
-        (a.number ?? 0) - (b.number ?? 0) ||
-        b.updatedAt - a.updatedAt,
+        group(a) - group(b) || (a.number ?? 0) - (b.number ?? 0) || b.updatedAt - a.updatedAt,
     );
   },
 });
@@ -154,8 +152,7 @@ export const publish = mutation({
     if (!memo) throw new ConvexError("Memo not found.");
     if (memo.authorId !== me._id && !viewer?.isAdmin)
       throw new ConvexError("Only the author can publish this memo.");
-    const numbers = (await ctx.db.query("memos").collect())
-      .map((m) => m.number ?? -1);
+    const numbers = (await ctx.db.query("memos").collect()).map((m) => m.number ?? -1);
     await ctx.db.patch(id, {
       status: "published",
       number: memo.number ?? Math.max(0, ...numbers) + 1,
@@ -254,8 +251,7 @@ export const comment = mutation({
     let anchorId = args.anchorId;
     if (args.parentId) {
       const parent = await ctx.db.get(args.parentId);
-      if (!parent || parent.memoId !== args.memoId)
-        throw new ConvexError("Comment not found.");
+      if (!parent || parent.memoId !== args.memoId) throw new ConvexError("Comment not found.");
       anchorId = parent.anchorId; // replies stay in their thread
     }
     return await ctx.db.insert("memoComments", {

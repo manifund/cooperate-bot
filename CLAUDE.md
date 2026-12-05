@@ -8,11 +8,13 @@ There is one Convex deployment, `incredible-skunk-751` (a dev deployment), and i
 
 - Local: `bunx convex dev` plus `bun dev` (http://localhost:3000).
 - Vercel production builds run `bunx convex dev --once` with `CONVEX_DEPLOY_KEY` (a `dev:` key) to push functions before `bun run build`. Previews reuse the same deployment and skip the push.
-- Convex env vars (BETTER_AUTH_SECRET, SITE_URL, ADMIN_EMAILS, RESEND_*, GOOGLE_*, OPENROUTER_API_KEY) live on that one deployment. Set them with `bunx convex env set`.
+- Convex env vars (BETTER_AUTH_SECRET, SITE_URL, ADMIN_EMAILS, RESEND__, GOOGLE__, OPENROUTER_API_KEY) live on that one deployment. Set them with `bunx convex env set`.
 - Because local dev shares the live database, running `convex dev` on a branch pushes that branch's schema and data to everyone. Keep schema changes additive (new fields `v.optional`) or merge them quickly, or `main`'s next deploy fails schema validation.
 - Auth accepts both origins listed in `ORIGINS` in `convex/auth.ts`.
 
 ## Shipping changes
+
+- Before committing, run `bun fmt` (Prettier), `bun lint` and `bun check` (typecheck). Use these scripts, not `npx`, `tsc` or `eslint` directly.
 
 - Small changes (copy, styling, bug fixes, config): commit and push straight to `main` without asking. Pushing to `main` deploys to cooperate.bot.
 - Big features or risky changes (schema migrations, auth, new pages or flows): open a branch and a PR instead.

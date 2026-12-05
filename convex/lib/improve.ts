@@ -49,7 +49,7 @@ export type Directions = {
 export function readRequest(text: string): Directions {
   const out: Directions = { help: false, kind: null, newPr: false, problem: null };
   let rest = text.replace(/@\S+/g, " ").trim();
-  for (let m; (m = /^!([a-z]+)\b/i.exec(rest)); ) {
+  for (let m; (m = /^!([a-z]+)\b/i.exec(rest));) {
     const word = m[1].toLowerCase();
     rest = rest.slice(m[0].length).replace(/^[\s:.,;-]+/, "");
     if (word === "help") out.help = true;
@@ -112,13 +112,8 @@ export const STALE_AFTER_MS = RUN_TIMEOUT_MS + ROUTE_MAX_MS + 2 * 60 * 1000;
 // The sandbox holds no site secrets. It gets a random key that only works for its own run
 // while it's going (convex/runner.ts); Convex keeps its hash.
 export async function hashRunToken(token: string) {
-  const bytes = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(token),
-  );
-  return Array.from(new Uint8Array(bytes), (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export function branchFor(n: number) {

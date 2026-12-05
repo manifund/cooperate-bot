@@ -18,7 +18,13 @@
 import { runAgent } from "./improve-runner/agent";
 import { checks } from "./improve-runner/checks";
 import { DRY, RUN_TOKEN, brief, env } from "./improve-runner/context";
-import { changedFiles, mergeMain, mergeNote, type ChangedFile, type Merge } from "./improve-runner/git";
+import {
+  changedFiles,
+  mergeMain,
+  mergeNote,
+  type ChangedFile,
+  type Merge,
+} from "./improve-runner/git";
 import { prompt } from "./improve-runner/prompt";
 import { currentStep, flushLogs, log, step } from "./improve-runner/report";
 import { must, sh } from "./improve-runner/shell";
@@ -52,7 +58,8 @@ async function main(): Promise<RunnerResult> {
   if (brief.prNumber) {
     await step("Merging the latest site into the branch");
     merge = mergeMain();
-    if (merge?.conflicts.length) await step(`Resolving conflicts in ${merge.conflicts.length} file(s)`);
+    if (merge?.conflicts.length)
+      await step(`Resolving conflicts in ${merge.conflicts.length} file(s)`);
   }
 
   await step("Reading the code");

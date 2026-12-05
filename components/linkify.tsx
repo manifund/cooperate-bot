@@ -10,8 +10,10 @@ export function Linkify({ text }: { text: string }) {
           <a
             key={i}
             href={p.replace(/^https:\/\/cooperate\.bot(?=\/|$)/, "") || "/"}
-            className="underline break-all"
-            {...(/^https:\/\/cooperate\.bot(\/|$)/.test(p) ? {} : { target: "_blank", rel: "noreferrer" })}
+            className="break-all underline"
+            {...(/^https:\/\/cooperate\.bot(\/|$)/.test(p)
+              ? {}
+              : { target: "_blank", rel: "noreferrer" })}
           >
             {p}
           </a>

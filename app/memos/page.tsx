@@ -14,29 +14,29 @@ export default function Memos() {
       <div className="flex flex-wrap items-end gap-4">
         <div>
           <h1 className="text-5xl font-black tracking-[-0.04em]">Memos</h1>
-          <p className="mt-3 max-w-xl text-muted">
-            Each session starts with silent reading of one of these. Anyone can read;
-            accepted attendees can edit, comment and react.
+          <p className="text-muted mt-3 max-w-xl">
+            Each session starts with silent reading of one of these. Anyone can read; accepted
+            attendees can edit, comment and react.
           </p>
         </div>
         {me?.canParticipate && (
           <Link
             href="/memos/new"
-            className="ml-auto rounded-lg border-[1.5px] border-dashed border-ink px-4 py-2.5 font-medium no-underline"
+            className="border-ink ml-auto rounded-lg border-[1.5px] border-dashed px-4 py-2.5 font-medium no-underline"
           >
             + New memo
           </Link>
         )}
       </div>
-      <ul className="mt-10 divide-y divide-line border-y border-line">
+      <ul className="divide-line border-line mt-10 divide-y border-y">
         {memos?.map((m) => (
           <li key={m._id}>
-            <Link href={memoHref(m)} className="group block py-5 no-underline hover:text-ink">
-              <h2 className="text-xl font-bold group-hover:text-agent">
+            <Link href={memoHref(m)} className="group hover:text-ink block py-5 no-underline">
+              <h2 className="group-hover:text-agent text-xl font-bold">
                 {m.number === undefined && m.sourceUrl ? `↳ mirror: ${m.title}` : memoLabel(m)}
-                {m.draft && <span className="ml-2 text-sm font-normal text-agent-text">draft</span>}
+                {m.draft && <span className="text-agent-text ml-2 text-sm font-normal">draft</span>}
               </h2>
-              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+              <p className="text-muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 {m.sourceAuthor ? (
                   <span>Summary of {m.sourceAuthor}’s post</span>
                 ) : m.author && !m.author.bot ? (
@@ -53,7 +53,9 @@ export default function Memos() {
                 <span>{m.commentCount === 1 ? "1 comment" : `${m.commentCount} comments`}</span>
               </p>
               {m.excerpt && (
-                <p className="mt-2 line-clamp-2 font-serif text-[1.05rem] text-muted">{m.excerpt}</p>
+                <p className="text-muted mt-2 line-clamp-2 font-serif text-[1.05rem]">
+                  {m.excerpt}
+                </p>
               )}
             </Link>
           </li>

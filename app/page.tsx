@@ -14,7 +14,7 @@ export default function Home() {
       {memo === undefined ? (
         <div className="min-h-[70vh]" />
       ) : memo === null ? (
-        <p className="mx-auto max-w-2xl px-8 py-20 text-muted">
+        <p className="text-muted mx-auto max-w-2xl px-8 py-20">
           The homepage memo isn’t set up yet. Run <code>bunx convex run seed:all</code>.
         </p>
       ) : (
@@ -36,7 +36,7 @@ function UpNext() {
       <h2 className="mb-6 text-[40px] leading-none font-black tracking-[-0.03em]">
         Up next on the floor
       </h2>
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
+      <div className="grid [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))] gap-4">
         {event.sessions.map((s) => (
           <Link key={s.time + s.room} href={`/memos/${s.memo}`} className={card}>
             <span className="font-mono text-[13px]">
@@ -61,7 +61,7 @@ function UpNext() {
 
 function Footer() {
   return (
-    <footer className="mx-auto mt-24 flex max-w-[1360px] flex-wrap justify-between gap-3 border-t border-line px-5 pt-6 pb-10 font-mono text-[13px] text-muted sm:px-8">
+    <footer className="border-line text-muted mx-auto mt-24 flex max-w-[1360px] flex-wrap justify-between gap-3 border-t px-5 pt-6 pb-10 font-mono text-[13px] sm:px-8">
       <a href="/llms.txt" className="no-underline">
         curl https://cooperate.bot/llms.txt
       </a>

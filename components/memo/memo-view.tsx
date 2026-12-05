@@ -134,7 +134,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
           onMouseDown={(e) => e.preventDefault()}
           onClick={startInline}
           style={{ top: selection.top - 4 }}
-          className="absolute right-0 z-20 rounded-lg bg-human px-3 py-1.5 font-sans text-sm font-bold text-ink shadow-sm hover:bg-human-tint-2 xl:-right-6 xl:translate-x-full"
+          className="bg-human text-ink hover:bg-human-tint-2 absolute right-0 z-20 rounded-lg px-3 py-1.5 font-sans text-sm font-bold shadow-sm xl:-right-6 xl:translate-x-full"
         >
           Comment
         </button>
@@ -186,9 +186,9 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
           </h1>
           {editorEl}
           <div className="mt-8">{reacts}</div>
-          <p className="mt-8 text-base text-muted">
-            Everything is publicly readable, by people and by LLMs. Accepted attendees can
-            comment, react and submit memos.
+          <p className="text-muted mt-8 text-base">
+            Everything is publicly readable, by people and by LLMs. Accepted attendees can comment,
+            react and submit memos.
             {me?.isAdmin && (
               <>
                 {" "}
@@ -211,14 +211,26 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
   return (
     <div>
       <style>{highlightCss}</style>
-      <DocHeader memo={memo} canEdit={canEditBody} mode={mode} setMode={setMode} myProfileId={myProfileId} isAdmin={!!me?.isAdmin} />
+      <DocHeader
+        memo={memo}
+        canEdit={canEditBody}
+        mode={mode}
+        setMode={setMode}
+        myProfileId={myProfileId}
+        isAdmin={!!me?.isAdmin}
+      />
       <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_380px]">
-        <aside className="hidden border-r border-line p-5 lg:block">
+        <aside className="border-line hidden border-r p-5 lg:block">
           <MemoSidebar variant="doc" current={memo.slug} />
         </aside>
         <section className="min-w-0">
           {editable && editor && (
-            <Toolbar editor={editor} status={status} onComment={startInline} canComment={!!selection} />
+            <Toolbar
+              editor={editor}
+              status={status}
+              onComment={startInline}
+              canComment={!!selection}
+            />
           )}
           <article className="mx-auto max-w-[760px] px-5 py-10 sm:px-10">
             <Title id={memo._id} title={memo.title} editable={editable} />
@@ -228,9 +240,15 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             <DeleteMemo memo={memo} myProfileId={myProfileId} isAdmin={!!me?.isAdmin} />
           </article>
         </section>
-        <aside className="border-t border-line xl:border-t-0 xl:border-l">
-          <SidePanelTabs tab={tab} onTab={setTab} count={threads.filter((t) => !t.resolved).length} />
-          <div className="p-5">{tab === "comments" ? commentsList : <AgentTab slug={memo.slug} />}</div>
+        <aside className="border-line border-t xl:border-t-0 xl:border-l">
+          <SidePanelTabs
+            tab={tab}
+            onTab={setTab}
+            count={threads.filter((t) => !t.resolved).length}
+          />
+          <div className="p-5">
+            {tab === "comments" ? commentsList : <AgentTab slug={memo.slug} />}
+          </div>
         </aside>
       </div>
     </div>
@@ -249,12 +267,20 @@ function JoinNote({
   if (me)
     return (
       <>
-        No comments yet. You can comment once your <Link href="/rsvp" className="underline">RSVP</Link> is accepted.
+        No comments yet. You can comment once your{" "}
+        <Link href="/rsvp" className="underline">
+          RSVP
+        </Link>{" "}
+        is accepted.
       </>
     );
   return (
     <>
-      No comments yet. <Link href="/rsvp" className="underline">Request an invite</Link> to comment and react.
+      No comments yet.{" "}
+      <Link href="/rsvp" className="underline">
+        Request an invite
+      </Link>{" "}
+      to comment and react.
     </>
   );
 }
@@ -277,7 +303,7 @@ function DocHeader({
   const publish = useMutation(api.memos.publish);
   const canPublish = memo.draft && (memo.authorId === myProfileId || isAdmin);
   return (
-    <div className="flex flex-wrap items-center gap-4 border-b border-line px-5 py-3 sm:px-8">
+    <div className="border-line flex flex-wrap items-center gap-4 border-b px-5 py-3 sm:px-8">
       <p className="min-w-0 truncate text-[17px]">
         <Link href="/memos" className="text-muted no-underline">
           Memos
@@ -287,12 +313,12 @@ function DocHeader({
       </p>
       <div className="ml-auto flex items-center gap-3">
         {canEdit && (
-          <label className="flex items-center gap-2 text-muted">
+          <label className="text-muted flex items-center gap-2">
             Mode
             <select
               value={mode}
               onChange={(e) => setMode(e.target.value as "editing" | "reading")}
-              className="rounded-lg border-[1.5px] border-line bg-white px-3 py-2 text-ink"
+              className="border-line text-ink rounded-lg border-[1.5px] bg-white px-3 py-2"
             >
               <option value="editing">Editing</option>
               <option value="reading">Reading</option>
@@ -302,7 +328,7 @@ function DocHeader({
         {canPublish && (
           <button
             onClick={() => publish({ id: memo._id })}
-            className="rounded-lg bg-ink px-5 py-2.5 font-bold text-white hover:bg-agent"
+            className="bg-ink hover:bg-agent rounded-lg px-5 py-2.5 font-bold text-white"
           >
             Publish memo
           </button>
@@ -326,11 +352,19 @@ function Toolbar({
   const c = () => editor.chain().focus();
   const btn = "rounded-lg px-3 py-2 hover:bg-surface";
   return (
-    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b border-line bg-white/95 px-5 py-2.5 backdrop-blur sm:px-10">
-      <button className={`${btn} font-bold`} onClick={() => c().toggleBold().run()} aria-label="Bold">
+    <div className="border-line sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b bg-white/95 px-5 py-2.5 backdrop-blur sm:px-10">
+      <button
+        className={`${btn} font-bold`}
+        onClick={() => c().toggleBold().run()}
+        aria-label="Bold"
+      >
         B
       </button>
-      <button className={`${btn} font-serif italic`} onClick={() => c().toggleItalic().run()} aria-label="Italic">
+      <button
+        className={`${btn} font-serif italic`}
+        onClick={() => c().toggleItalic().run()}
+        aria-label="Italic"
+      >
         I
       </button>
       <button className={`${btn} font-bold`} onClick={() => c().toggleHeading({ level: 2 }).run()}>
@@ -339,13 +373,13 @@ function Toolbar({
       <button className={btn} onClick={() => c().toggleBulletList().run()}>
         List
       </button>
-      <span className="mx-1 h-6 w-px bg-line" />
+      <span className="bg-line mx-1 h-6 w-px" />
       <button
         onMouseDown={(e) => e.preventDefault()}
         onClick={onComment}
         disabled={!canComment}
         title={canComment ? undefined : "Select text to comment on it"}
-        className="rounded-lg bg-human-tint px-4 py-2 hover:bg-human-tint-2 disabled:opacity-50"
+        className="bg-human-tint hover:bg-human-tint-2 rounded-lg px-4 py-2 disabled:opacity-50"
       >
         Comment
       </button>
@@ -353,7 +387,11 @@ function Toolbar({
         className={`ml-auto text-sm ${status === "error" ? "text-reject" : "text-muted"}`}
         aria-live="polite"
       >
-        {status === "saving" ? "Saving…" : status === "error" ? "Not saved. Check your connection." : "Saved"}
+        {status === "saving"
+          ? "Saving…"
+          : status === "error"
+            ? "Not saved. Check your connection."
+            : "Saved"}
       </span>
     </div>
   );
@@ -385,7 +423,12 @@ function Byline({ memo }: { memo: MemoDoc }) {
       </span>,
     );
   else parts.push(<span key="o">Open for an author</span>);
-  if (session) parts.push(<span key="s">session {session.time}, {session.room}</span>);
+  if (session)
+    parts.push(
+      <span key="s">
+        session {session.time}, {session.room}
+      </span>,
+    );
   parts.push(
     <span key="e">
       edited {updated}
@@ -393,7 +436,7 @@ function Byline({ memo }: { memo: MemoDoc }) {
     </span>,
   );
   return (
-    <p className="mt-3 flex flex-wrap items-center gap-x-1.5 text-muted">
+    <p className="text-muted mt-3 flex flex-wrap items-center gap-x-1.5">
       {parts.map((p, i) => (
         <span key={i} className="inline-flex items-center gap-1.5">
           {i > 0 && <span aria-hidden="true">·</span>}
@@ -446,7 +489,7 @@ function DeleteMemo({
         await remove({ id: memo._id });
         router.push("/memos");
       }}
-      className="mt-12 text-sm text-reject underline"
+      className="text-reject mt-12 text-sm underline"
     >
       Delete this memo
     </button>

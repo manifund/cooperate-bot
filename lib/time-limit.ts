@@ -50,11 +50,6 @@ export async function withTimeLimit<T>(
 
 // Whether another start attempt, after waiting `delayMs`, still gets at least `minMs` before
 // the deadline.
-export function fitsAnotherTry(
-  by: Deadline,
-  delayMs: number,
-  minMs: number,
-  now = Date.now(),
-) {
+export function fitsAnotherTry(by: Deadline, delayMs: number, minMs: number, now = Date.now()) {
   return timeLeft(by, now) >= delayMs + minMs;
 }

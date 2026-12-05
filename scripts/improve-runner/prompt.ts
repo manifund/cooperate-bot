@@ -71,7 +71,10 @@ function otherWork() {
 export function statusLine(text: string) {
   const t = text.trim();
   if (!t) return null;
-  const first = t.split(/(?<=[.!?:])\s|\n/)[0].replace(/[:.]$/, "").trim();
+  const first = t
+    .split(/(?<=[.!?:])\s|\n/)[0]
+    .replace(/[:.]$/, "")
+    .trim();
   return first.length >= 8 && first.length <= 100 ? first : null;
 }
 
@@ -79,6 +82,10 @@ export function parseFinal(structured: unknown, text: string): Final {
   const o = (structured ?? {}) as Record<string, unknown>;
   const str = (k: string) => (typeof o[k] === "string" ? (o[k] as string).trim() : "");
   if (str("chat"))
-    return { title: str("title").slice(0, 100) || null, summary: str("chat"), details: str("details") };
+    return {
+      title: str("title").slice(0, 100) || null,
+      summary: str("chat"),
+      details: str("details"),
+    };
   return { title: null, summary: text.trim(), details: "" };
 }

@@ -6,8 +6,7 @@ import { api } from "@/convex/_generated/api";
 
 type Row = NonNullable<ReturnType<typeof useQuery<typeof api.memos.list>>>[number];
 
-export const memoHref = (m: { home: boolean; slug: string }) =>
-  m.home ? "/" : `/memos/${m.slug}`;
+export const memoHref = (m: { home: boolean; slug: string }) => (m.home ? "/" : `/memos/${m.slug}`);
 
 // Numbers only order the sidebar; they aren't shown.
 export const memoLabel = (m: { title: string; home: boolean }, markHome = false) =>
@@ -16,13 +15,7 @@ export const memoLabel = (m: { title: string; home: boolean }, markHome = false)
 const label = "mb-2.5 font-mono text-xs tracking-[0.06em] text-muted uppercase";
 
 // The memo tree. "home" is the homepage's ALL MEMOS list; "doc" splits out your drafts.
-export function MemoSidebar({
-  current,
-  variant,
-}: {
-  current?: string;
-  variant: "home" | "doc";
-}) {
+export function MemoSidebar({ current, variant }: { current?: string; variant: "home" | "doc" }) {
   const memos = useQuery(api.memos.list);
   const drafts = memos?.filter((m) => m.draft) ?? [];
   const published = memos?.filter((m) => !m.draft) ?? [];
@@ -40,7 +33,9 @@ export function MemoSidebar({
           } ${mirror ? "text-muted" : ""}`}
         >
           <span>{mirror ? `↳ mirror: ${m.title}` : memoLabel(m, variant === "doc")}</span>
-          {m.draft && active && <span className="text-sm font-normal text-agent-text">editing</span>}
+          {m.draft && active && (
+            <span className="text-agent-text text-sm font-normal">editing</span>
+          )}
         </Link>
       </li>
     );
@@ -58,7 +53,7 @@ export function MemoSidebar({
       <ul className="flex flex-col gap-0.5">{published.map(item)}</ul>
       <Link
         href="/memos/new"
-        className="mt-3 block rounded-lg border-[1.5px] border-dashed border-ink p-2.5 text-center font-medium no-underline"
+        className="border-ink mt-3 block rounded-lg border-[1.5px] border-dashed p-2.5 text-center font-medium no-underline"
       >
         + New memo
       </Link>

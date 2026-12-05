@@ -23,12 +23,12 @@ export default function Admin() {
   return (
     <main className="mx-auto max-w-4xl px-5 py-12">
       <h1 className="text-5xl font-black tracking-[-0.04em]">RSVPs</h1>
-      <p className="mt-2 text-muted">
+      <p className="text-muted mt-2">
         {rows.filter((r) => r.status === "accepted").length} accepted,{" "}
         {rows.filter((r) => r.status === "requested").length} waiting.
       </p>
       <Invite />
-      <ul className="mt-8 divide-y divide-line border-y border-line">
+      <ul className="divide-line border-line mt-8 divide-y border-y">
         {sorted.map((r) => (
           <Row key={r._id} r={r} setStatus={setStatus} />
         ))}
@@ -42,28 +42,26 @@ function Row({
   setStatus,
 }: {
   r: Doc<"profiles">;
-  setStatus: (a: { id: Doc<"profiles">["_id"]; status: Doc<"profiles">["status"] }) => Promise<unknown>;
+  setStatus: (a: {
+    id: Doc<"profiles">["_id"];
+    status: Doc<"profiles">["status"];
+  }) => Promise<unknown>;
 }) {
   return (
     <li className="flex flex-wrap items-start gap-4 py-4">
       <div className="min-w-0 flex-1">
         <p className="font-semibold">
-          {r.name}{" "}
-          <span className="font-normal text-muted">{r.email}</span>
+          {r.name} <span className="text-muted font-normal">{r.email}</span>
         </p>
         {r.affiliation && <p className="text-muted">{r.affiliation}</p>}
         {r.bio && <p className="mt-1 font-serif">{r.bio}</p>}
         {r.aiAlong && r.aiAlong !== "no" && (
-          <p className="mt-1 text-sm text-agent-text">Bringing an AI: {r.aiAlong}</p>
+          <p className="text-agent-text mt-1 text-sm">Bringing an AI: {r.aiAlong}</p>
         )}
         {r.memoIdea && (
-          <p className="mt-1 rounded-lg bg-surface px-3 py-2 text-sm">Memo idea: {r.memoIdea}</p>
+          <p className="bg-surface mt-1 rounded-lg px-3 py-2 text-sm">Memo idea: {r.memoIdea}</p>
         )}
-        {r.note && (
-          <p className="mt-1 rounded-lg bg-human-tint px-3 py-2 text-sm">
-            {r.note}
-          </p>
-        )}
+        {r.note && <p className="bg-human-tint mt-1 rounded-lg px-3 py-2 text-sm">{r.note}</p>}
       </div>
       <div className="flex gap-2">
         {(["accepted", "requested", "declined"] as const).map((s) => (
@@ -71,9 +69,7 @@ function Row({
             key={s}
             onClick={() => setStatus({ id: r._id, status: s })}
             className={`rounded-full px-3 py-1 text-sm ${
-              r.status === s
-                ? "bg-ink text-white"
-                : "border border-line hover:bg-surface"
+              r.status === s ? "bg-ink text-white" : "border-line hover:bg-surface border"
             }`}
           >
             {s === "accepted" ? "Accept" : s === "declined" ? "Decline" : "Waiting"}
@@ -101,7 +97,7 @@ function Invite() {
         placeholder="Name"
         value={name}
         onChange={(e) => setName(e.target.value)}
-        className="rounded-lg border border-line bg-white px-3 py-1.5"
+        className="border-line rounded-lg border bg-white px-3 py-1.5"
       />
       <input
         required
@@ -109,11 +105,9 @@ function Invite() {
         placeholder="Email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        className="rounded-lg border border-line bg-white px-3 py-1.5"
+        className="border-line rounded-lg border bg-white px-3 py-1.5"
       />
-      <button className="rounded-full bg-ink px-4 py-1.5 text-white">
-        Add as accepted
-      </button>
+      <button className="bg-ink rounded-full px-4 py-1.5 text-white">Add as accepted</button>
     </form>
   );
 }

@@ -6,15 +6,13 @@ import { must, sh } from "./shell";
 // main merged into a PR's branch (not committed; the site commits it with both parents).
 export type Merge = { main: string; conflicts: string[] };
 
-const unmerged = () =>
-  must("git diff --name-only --diff-filter=U").split("\n").filter(Boolean);
+const unmerged = () => must("git diff --name-only --diff-filter=U").split("\n").filter(Boolean);
 
 // Brings main into a PR's branch, so the PR can merge after main has moved on. Null if the
 // branch already has everything on main. Conflicts are left in the tree for the agent.
 export function mergeMain(): Merge | null {
   const shallow =
-    sh("git rev-parse --is-shallow-repository", { quiet: true }).out.trim() ===
-    "true";
+    sh("git rev-parse --is-shallow-repository", { quiet: true }).out.trim() === "true";
   // Merging needs the history back to where the branch split from main.
   must(`git fetch -q ${shallow ? "--unshallow " : ""}origin main`);
   const main = must("git rev-parse FETCH_HEAD");
@@ -60,8 +58,7 @@ export function changedFiles(base: string): ChangedFile[] {
   const r = sh(`git diff --cached --raw -z --no-renames ${base}`, {
     quiet: true,
   });
-  if (!r.ok)
-    throw new Error(`Couldn’t list the changed files:\n${r.out.slice(-1500)}`);
+  if (!r.ok) throw new Error(`Couldn’t list the changed files:\n${r.out.slice(-1500)}`);
   // -z output: ":<old mode> <new mode> <old sha> <new sha> <status>" NUL "<path>" NUL ...
   const parts = r.out.split("\0");
   const files: ChangedFile[] = [];
@@ -72,8 +69,7 @@ export function changedFiles(base: string): ChangedFile[] {
     const [, mode] = meta.slice(1).split(" ");
     if (meta.endsWith("D")) files.push({ path, mode: null });
     else if (mode === "100644" || mode === "100755") files.push({ path, mode });
-    else
-      throw new Error(`${path} is a symlink or submodule, which I can’t push.`);
+    else throw new Error(`${path} is a symlink or submodule, which I can’t push.`);
   }
   return files;
 }

@@ -10,7 +10,7 @@ export function EventCard() {
   const me = useQuery(api.profiles.me);
   const status = me?.profile?.status;
   return (
-    <div className="rounded-2xl bg-agent p-6 text-white">
+    <div className="bg-agent rounded-2xl p-6 text-white">
       <p className="mb-3.5 font-mono text-[13px]">MEMO 00 · THE EVENT</p>
       <p className="text-[30px] leading-none font-black">
         {event.date}
@@ -24,7 +24,7 @@ export function EventCard() {
       </p>
       <Link
         href="/rsvp"
-        className="mt-5 block rounded-lg bg-white p-3 text-center font-bold text-ink no-underline hover:text-agent"
+        className="text-ink hover:text-agent mt-5 block rounded-lg bg-white p-3 text-center font-bold no-underline"
       >
         {status === "accepted"
           ? "You’re going"
