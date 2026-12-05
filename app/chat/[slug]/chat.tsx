@@ -349,7 +349,7 @@ function MessageRow({
           <BotCardById id={m.improvementId} />
         ) : (
           m.body && (
-            <div className="chat-prose mt-0.5 max-w-[72ch] font-serif text-base leading-[1.55] break-words">
+            <div className="chat-prose mt-0.5 max-w-[72ch] font-serif text-[13.5px] leading-[1.55] break-words">
               <ChatText text={m.body} pattern={pattern} myName={myName} />
             </div>
           )
