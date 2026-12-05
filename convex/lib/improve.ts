@@ -158,10 +158,14 @@ export function branchFor(n: number) {
   return `bot/${n}`;
 }
 
-// Vercel's stable URL for a branch's latest preview deployment.
+// A branch's latest preview, aliased by .github/workflows/preview-domain.yml (same slug rule).
 export function previewUrlFor(branch: string) {
-  const slug = branch.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  return `https://cooperate-bot-git-${slug}-manifund.vercel.app`;
+  const slug = branch
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 63)
+    .replace(/^-+|-+$/g, "");
+  return `https://${slug}.preview.cooperate.bot`;
 }
 
 // "anthropic/claude-opus-5.5" → "Opus 5.5".

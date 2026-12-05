@@ -9,10 +9,10 @@ import { sendEmail } from "./lib/email";
 
 export const authComponent = createClient<DataModel>(components.betterAuth);
 
-// One Convex deployment serves local dev and cooperate.bot, so auth links and
-// redirects use whichever of these hosts the request came from.
+// One Convex deployment serves local dev, branch previews and cooperate.bot, so auth
+// links and redirects use whichever of these hosts the request came from.
 const PRODUCTION = "https://cooperate.bot";
-const ORIGINS = ["http://localhost:3000", PRODUCTION];
+const ORIGINS = ["http://localhost:3000", PRODUCTION, "https://*.preview.cooperate.bot"];
 
 export const createAuth = (ctx: GenericCtx<DataModel>) => {
   const google =
