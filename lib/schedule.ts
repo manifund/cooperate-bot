@@ -16,10 +16,10 @@ export type ScheduleMemo = {
   updatedAt: number;
 };
 
-const rank = (m: ScheduleMemo) => (m.number !== undefined ? 0 : m.sourceUrl ? 1 : 2);
-
 export type Slot<M extends ScheduleMemo> = { time: string; room: string; memo: M | null };
-export type Round<M extends ScheduleMemo> = { name: string; slots: Slot<M>[] };
+export type Row<M extends ScheduleMemo> = { time: string; slots: Slot<M>[] };
+
+const rank = (m: ScheduleMemo) => (m.number !== undefined ? 0 : m.sourceUrl ? 1 : 2);
 
 export function slotMemos<M extends ScheduleMemo>(memos: M[]) {
   const candidates = memos
@@ -36,44 +36,44 @@ export function slotMemos<M extends ScheduleMemo>(memos: M[]) {
   const placed = new Set(pinned.values());
   const queue = candidates.filter((m) => !placed.has(m));
 
-  const rounds: Round<M>[] = event.rounds.map((r) => ({
-    name: r.name,
-    slots: r.slots.flatMap((time) =>
-      event.rooms.map((room) => ({
-        time,
-        room,
-        memo: pinned.get(`${time}|${room}`) ?? null,
-      })),
-    ),
+  const rows: Row<M>[] = event.sessionTimes.map((time) => ({
+    time,
+    slots: event.rooms.map((room) => ({
+      time,
+      room,
+      memo: pinned.get(`${time}|${room}`) ?? null,
+    })),
   }));
-  for (const slot of rounds.flatMap((r) => r.slots))
+  for (const slot of rows.flatMap((r) => r.slots))
     if (!slot.memo && queue.length) slot.memo = queue.shift()!;
-  return { rounds, waiting: queue };
+  return { rows, waiting: queue };
 }
 
 export function slotOf<M extends ScheduleMemo>(memos: M[], slug: string) {
   return slotMemos(memos)
-    .rounds.flatMap((r) => r.slots)
+    .rows.flatMap((r) => r.slots)
     .find((s) => s.memo?.slug === slug);
 }
 
 // The widget as Markdown, for /md, llms.txt and agents.
 export function scheduleMarkdown(memos: ScheduleMemo[], site: string) {
-  const { rounds, waiting } = slotMemos(memos);
-  const lines: string[] = [];
-  for (const r of rounds) {
-    lines.push(`**${r.name}**`, "");
-    for (const s of r.slots)
-      lines.push(
-        `- ${s.time} ${s.room}: ${s.memo ? `[${s.memo.title}](${site}/memos/${s.memo.slug})` : "open slot"}`,
-      );
-    lines.push("");
-  }
+  const { rows, waiting } = slotMemos(memos);
+  const lines = [
+    `| Time | ${event.rooms.join(" | ")} |`,
+    `|---|${event.rooms.map(() => "---").join("|")}|`,
+  ];
+  for (const r of rows)
+    lines.push(
+      `| ${r.time} | ${r.slots
+        .map((s) => (s.memo ? `[${s.memo.title}](${site}/memos/${s.memo.slug})` : "open slot"))
+        .join(" | ")} |`,
+    );
   if (waiting.length)
     lines.push(
+      "",
       "**Waiting for a slot**",
       "",
       ...waiting.map((m) => `- [${m.title}](${site}/memos/${m.slug})`),
     );
-  return lines.join("\n").trim();
+  return lines.join("\n");
 }

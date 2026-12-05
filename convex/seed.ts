@@ -66,7 +66,7 @@ const MEMOS: Seed[] = [
         "cooperate.bot is a one-day workshop for humans and AIs to discuss cooperation, through deals, trade, rights and personhood.",
       ),
       p(
-        "Most sessions are thirty minutes. The first ten to fifteen are spent silently reading and commenting on one public memo, right here on the site; the rest is talk.",
+        "Memo sessions are 45 minutes. The first ten to fifteen are spent silently reading and commenting on one public memo, right here on the site; the rest is talk.",
       ),
       p(
         "Why bother? The way we align humans with humans, and humans with firms and nations, often routes through rights and trade. Rights and deals might scale better to ASI than prosaic alignment techniques, and they may be more tractable than welfare and consciousness.",
@@ -80,7 +80,7 @@ const MEMOS: Seed[] = [
     slug: "schedule",
     page: "schedule",
     content: [
-      p(`${event.dateLong}, ${event.time}, at ${event.venue}, ${event.address}.`),
+      p(`${event.dateLong}, ${event.time}, at ${event.venue}`),
       h("The day"),
       {
         type: "bulletList",
@@ -99,7 +99,7 @@ const MEMOS: Seed[] = [
       },
       h("Memo sessions"),
       p(
-        "Two rooms, thirty minutes each: ten to fifteen minutes of silent reading and commenting, then talk. Memos slot in below as they're published.",
+        "The bulk of the workshop, 2–6pm, is reserved for memos. Sessions start on the hour and run 45 minutes: the first ten to fifteen for reading and commenting on the memo, then discussion in person. The last 15 minutes of each hour are for changing rooms. Memos slot in below as they're published.",
       ),
       { type: "schedule" },
     ],

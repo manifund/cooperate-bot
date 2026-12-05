@@ -2,8 +2,10 @@
 
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { event } from "@/lib/event";
 import { slotMemos } from "@/lib/schedule";
 import { ScheduleNode } from "./schedule-node";
 
@@ -26,45 +28,81 @@ function ScheduleView({ selected }: NodeViewProps) {
   );
 }
 
+// Each room keeps a soft color down its column. Neutral hues on purpose: blue and pink mean
+// AI and human on this site.
+const ROOM_STYLES = [
+  { tint: "bg-[#f1f6ef]", dot: "bg-[#6f9a63]" },
+  { tint: "bg-[#fbf5e8]", dot: "bg-[#c39a45]" },
+  { tint: "bg-[#f4f1f8]", dot: "bg-[#8f7bb0]" },
+];
+const roomStyle = (i: number) => ROOM_STYLES[i % ROOM_STYLES.length];
+
 export function SessionGrid() {
   const memos = useQuery(api.memos.list);
-  if (!memos) return <div className="bg-surface h-64 animate-pulse rounded-2xl" />;
-  const { rounds, waiting } = slotMemos(memos);
+  if (!memos) return <div className="bg-surface h-80 animate-pulse rounded-2xl" />;
+  const { rows, waiting } = slotMemos(memos);
+  // A time column, then one column per room (stacked on phones).
+  const cols = "sm:[grid-template-columns:var(--schedule-cols)]";
+  const colsVar = {
+    "--schedule-cols": `3.5rem repeat(${event.rooms.length}, minmax(0, 1fr))`,
+  } as CSSProperties;
   return (
     <div className="flex flex-col gap-6">
-      {rounds.map((r) => (
-        <section key={r.name}>
-          <p className="text-muted mb-2 font-mono text-xs tracking-[0.06em] uppercase">{r.name}</p>
-          <ol className="border-line divide-line divide-y overflow-hidden rounded-2xl border-[1.5px]">
-            {r.slots.map((s) => (
-              <li
-                key={s.time + s.room}
-                className={`grid grid-cols-[3.25rem_4.5rem_1fr] items-baseline gap-3 px-4 py-3 ${
-                  s.memo ? "" : "bg-human-tint"
-                }`}
-              >
-                <span className="font-mono text-[14px]">{s.time}</span>
-                <span className="text-muted font-mono text-[13px]">{s.room}</span>
-                {s.memo ? (
+      <div
+        style={colsVar}
+        className="border-line overflow-hidden rounded-2xl border-[1.5px] bg-white p-2 sm:p-3"
+      >
+        <div className={`hidden gap-2 px-1 pt-1 pb-3 sm:grid ${cols}`}>
+          <span />
+          {event.rooms.map((room, i) => (
+            <span
+              key={room}
+              className="text-muted flex items-center gap-2 font-mono text-[12px] tracking-[0.06em] uppercase"
+            >
+              <span className={`size-2 rounded-full ${roomStyle(i).dot}`} />
+              {room}
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-col gap-2">
+          {rows.map((r) => (
+            <div key={r.time} className={`grid grid-cols-1 gap-2 ${cols}`}>
+              <div className="flex items-baseline gap-2 px-1 pt-3 sm:flex-col sm:gap-0.5">
+                <span className="font-mono text-[15px] font-medium">{r.time}</span>
+                <span className="text-muted font-mono text-[11px]">{event.sessionLength}</span>
+              </div>
+              {r.slots.map((s, i) =>
+                s.memo ? (
                   <Link
+                    key={s.room}
                     href={`/memos/${s.memo.slug}`}
-                    className="font-serif text-[17px] leading-snug hover:underline"
+                    className={`group flex min-h-[92px] flex-col justify-between gap-3 rounded-xl p-3.5 transition hover:-translate-y-px hover:shadow-[0_2px_10px_rgba(0,0,0,0.06)] ${roomStyle(i).tint}`}
                   >
-                    {s.memo.title}
+                    <span className="font-serif text-[16px] leading-snug group-hover:underline">
+                      {s.memo.title}
+                    </span>
+                    <span className="text-muted flex items-center gap-1.5 font-mono text-[11px] sm:hidden">
+                      <span className={`size-1.5 rounded-full ${roomStyle(i).dot}`} />
+                      {s.room}
+                    </span>
                   </Link>
                 ) : (
                   <Link
+                    key={s.room}
                     href="/memos/new"
-                    className="text-muted hover:text-ink text-[15px] font-medium"
+                    className="border-line hover:border-ink group flex min-h-[92px] flex-col items-start justify-between gap-3 rounded-xl border-[1.5px] border-dashed p-3.5 text-[14px] font-medium transition"
                   >
-                    Open slot: propose a session →
+                    <span className="text-muted group-hover:text-ink">+ Propose a session</span>
+                    <span className="text-muted font-mono text-[11px] font-normal sm:hidden">
+                      {s.room}
+                    </span>
                   </Link>
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))}
+                ),
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
       {waiting.length > 0 && (
         <section>
           <p className="text-muted mb-2 font-mono text-xs tracking-[0.06em] uppercase">

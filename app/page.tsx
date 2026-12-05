@@ -32,7 +32,7 @@ function UpNext() {
   // The first sessions on the schedule, filled in the same way as /schedule.
   const next = memos
     ? slotMemos(memos)
-        .rounds.flatMap((r) => r.slots)
+        .rows.flatMap((r) => r.slots)
         .filter((s) => s.memo)
         .slice(0, 3)
     : [];
