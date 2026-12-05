@@ -31,14 +31,11 @@ export default function People() {
           <Heading count={invited.length}>Invited</Heading>
           <ul className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
             {invited.map((i) => (
-              <li key={i._id} className="flex gap-3">
-                <Pending name={i.name} />
-                <div className="min-w-0 pt-px">
-                  <p className="text-[15px] leading-5 font-semibold">{i.name}</p>
-                  {i.relevance && (
-                    <p className="text-muted mt-0.5 text-sm leading-5">{i.relevance}</p>
-                  )}
-                </div>
+              <li key={i._id} className="min-w-0">
+                <p className="text-[15px] leading-5 font-semibold">{i.name}</p>
+                {i.relevance && (
+                  <p className="text-muted mt-0.5 text-sm leading-5">{i.relevance}</p>
+                )}
               </li>
             ))}
           </ul>
@@ -54,23 +51,5 @@ function Heading({ count, children }: { count?: number; children: React.ReactNod
       {children}
       {!!count && <span className="text-muted text-base font-semibold tabular-nums">{count}</span>}
     </h2>
-  );
-}
-
-// An invitee who hasn't answered: a dashed outline where their avatar will be.
-function Pending({ name }: { name: string }) {
-  const initials = name
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-  return (
-    <span
-      aria-hidden="true"
-      className="text-muted border-muted/50 flex size-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-dashed text-xs font-semibold"
-    >
-      {initials}
-    </span>
   );
 }

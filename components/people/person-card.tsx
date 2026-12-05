@@ -50,7 +50,7 @@ export function PersonCard({
             )}
           </div>
           {p.affiliation && <p className="text-muted mt-0.5 text-sm leading-5">{p.affiliation}</p>}
-          {p.bio && <p className="mt-2.5 font-serif text-sm leading-[1.6]">{p.bio}</p>}
+          {p.bio && <p className="text-ink/80 mt-2 text-xs leading-[1.55]">{p.bio}</p>}
           {p.url && (
             <a
               href={p.url}
