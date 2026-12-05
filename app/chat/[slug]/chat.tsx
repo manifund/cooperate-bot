@@ -16,14 +16,17 @@ import {
 } from "react";
 import { Avatar } from "@/components/avatar";
 import { BotCardById } from "@/components/bot-card";
+import { HereNow } from "@/components/here-now";
 import { ChatText, mentionPattern, mentions } from "@/components/chat-text";
 import { Logo } from "@/components/logo";
 import { api } from "@/convex/_generated/api";
 import { imageFiles, uploadError, useUploadImage, type Uploaded } from "@/lib/upload-image";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
+import { usePresence, type PresenceRow } from "@/lib/presence";
 
 type Message = NonNullable<FunctionReturnType<typeof api.chat.messages>>["messages"][number];
+type Presence = ReturnType<typeof usePresence>;
 
 const mentionsBot = (text: string) => /(^|[^\w@])@bot\b/i.test(text);
 
@@ -80,6 +83,9 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
   const canPost = !!me?.canParticipate;
   const signedIn = !!me;
   const mentionData = useMentionData(channels, me ?? undefined);
+  // One room per channel, thread pane included; typing says which composer.
+  const presence = usePresence(`chat:${slug}`);
+  const rooms = useQuery(api.presence.rooms, { prefix: "chat:" });
 
   return (
     <MentionsContext.Provider value={mentionData}>
@@ -102,6 +108,7 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
                     #
                   </span>
                   {c.name}
+                  <ChannelFaces people={rooms?.[`chat:${c.slug}`] ?? []} />
                 </Link>
               </li>
             ))}
@@ -134,6 +141,9 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
                     {data?.channel.name ?? slug}
                   </h1>
                   <p className="text-muted min-w-0 truncate text-sm">{data?.channel.description}</p>
+                  <div className="ml-auto shrink-0 self-center">
+                    <HereNow crowd={presence.crowd} size={22} />
+                  </div>
                 </div>
                 <ChannelTabs channels={channels} slug={slug} />
               </header>
@@ -156,6 +166,7 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
                   canPost={canPost}
                   signedIn={signedIn}
                   threadHref={threadHref}
+                  presence={presence}
                 />
               )}
             </>
@@ -169,6 +180,7 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
             closeHref={`/chat/${slug}`}
             canPost={canPost}
             signedIn={signedIn}
+            presence={presence}
           />
         )}
       </main>
@@ -413,12 +425,14 @@ function Thread({
   closeHref,
   canPost,
   signedIn,
+  presence,
 }: {
   id: string;
   channel: Doc<"channels">;
   closeHref: string;
   canPost: boolean;
   signedIn: boolean;
+  presence: Presence;
 }) {
   const data = useQuery(api.chat.thread, { id });
   const replies = data?.replies.length ?? 0;
@@ -484,6 +498,7 @@ function Thread({
           placeholder="Reply in thread"
           canPost={canPost}
           signedIn={signedIn}
+          presence={presence}
         />
       )}
     </section>
@@ -532,6 +547,7 @@ function Composer({
   canPost,
   signedIn,
   threadHref,
+  presence,
 }: {
   channelId: Id<"channels">;
   parentId?: Id<"messages">;
@@ -539,6 +555,7 @@ function Composer({
   canPost: boolean;
   signedIn: boolean;
   threadHref?: (id: string) => string;
+  presence: Presence;
 }) {
   const send = useMutation(api.chat.send);
   const router = useRouter();
@@ -575,19 +592,41 @@ function Composer({
     resize();
   }, [canPost]);
 
+  // "Typing" lasts while there's a draft and a keystroke in the last few seconds.
+  const where = parentId ?? "channel";
+  const { setTyping } = presence;
+  const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function typed(text: string) {
+    if (idle.current) clearTimeout(idle.current);
+    if (!text.trim()) return setTyping(undefined);
+    setTyping(where);
+    idle.current = setTimeout(() => setTyping(undefined), 4000);
+  }
+  useEffect(
+    () => () => {
+      if (idle.current) clearTimeout(idle.current);
+      setTyping(undefined);
+    },
+    [setTyping],
+  );
+  const typing = <Typing rows={presence.others} where={where} />;
+
   if (!canPost)
     return (
-      <div className="border-line bg-surface-2 border-t px-4 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] text-[15px] sm:px-6">
-        {signedIn ? (
-          <p className="text-muted">You can post once an organizer accepts your RSVP.</p>
-        ) : (
-          <p className="text-muted">
-            <Link href={`/sign-in?next=/chat`} className="text-ink font-medium underline">
-              Sign in
-            </Link>{" "}
-            to chat. Accepted attendees can post; everyone can read.
-          </p>
-        )}
+      <div>
+        {typing}
+        <div className="border-line bg-surface-2 border-t px-4 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] text-[15px] sm:px-6">
+          {signedIn ? (
+            <p className="text-muted">You can post once an organizer accepts your RSVP.</p>
+          ) : (
+            <p className="text-muted">
+              <Link href={`/sign-in?next=/chat`} className="text-ink font-medium underline">
+                Sign in
+              </Link>{" "}
+              to chat. Accepted attendees can post; everyone can read.
+            </p>
+          )}
+        </div>
       </div>
     );
 
@@ -601,6 +640,7 @@ function Composer({
   function update(text: string) {
     setBody(text);
     saveDraft(draftId, text);
+    typed(text);
   }
 
   function choose(s: Suggestion) {
@@ -740,6 +780,7 @@ function Composer({
           ))}
         </ul>
       )}
+      {typing}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -899,6 +940,50 @@ function Composer({
 
 const MAX_ATTACHMENTS = 10;
 type Attachment = { key: string; preview: string; uploaded?: Uploaded };
+
+// "Austin is typing…" above a composer. Always takes its line, so the chat doesn't jump.
+function Typing({ rows, where }: { rows: PresenceRow[]; where: string }) {
+  const names = [
+    ...new Set(rows.filter((r) => r.typing === where && r.name).map((r) => r.name!.split(" ")[0])),
+  ];
+  const text =
+    names.length === 0
+      ? ""
+      : names.length === 1
+        ? `${names[0]} is typing`
+        : names.length === 2
+          ? `${names[0]} and ${names[1]} are typing`
+          : "Several people are typing";
+  return (
+    <p className="text-muted flex h-6 items-center gap-1.5 px-2 text-xs" aria-live="polite">
+      {text && (
+        <>
+          <span className="typing-dots" aria-hidden>
+            <span />
+            <span />
+            <span />
+          </span>
+          {text}…
+        </>
+      )}
+    </p>
+  );
+}
+
+// Who's in a channel right now, as small faces beside its name.
+function ChannelFaces({ people }: { people: { who: string; name: string; image?: string }[] }) {
+  if (!people.length) return null;
+  return (
+    <span
+      className="ml-auto flex -space-x-1 self-center"
+      title={`${people.map((p) => p.name).join(", ")} here now`}
+    >
+      {people.slice(0, 3).map((p) => (
+        <Avatar key={p.who} name={p.name} image={p.image} size={14} />
+      ))}
+    </span>
+  );
+}
 
 function ThreadIcon() {
   return (

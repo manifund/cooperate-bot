@@ -21,6 +21,7 @@ import type * as lib_improveLogs from "../lib/improveLogs.js";
 import type * as lib_profiles from "../lib/profiles.js";
 import type * as lib_viewer from "../lib/viewer.js";
 import type * as memos from "../memos.js";
+import type * as presence from "../presence.js";
 import type * as profiles from "../profiles.js";
 import type * as runner from "../runner.js";
 import type * as seed from "../seed.js";
@@ -46,6 +47,7 @@ declare const fullApi: ApiFromModules<{
   "lib/profiles": typeof lib_profiles;
   "lib/viewer": typeof lib_viewer;
   memos: typeof memos;
+  presence: typeof presence;
   profiles: typeof profiles;
   runner: typeof runner;
   seed: typeof seed;
