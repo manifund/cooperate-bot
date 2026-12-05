@@ -24,6 +24,7 @@ const DEFAULT = "site";
 const CHANNEL_KEY = "chat-dock-channel";
 const seenKey = (slug: string) => `chat-dock-seen:${slug}`;
 const CHANGED = "chat-dock-change";
+export const OPEN_CHAT_DOCK = "chat-dock-open";
 
 function store(key: string, value: string) {
   localStorage.setItem(key, value);
@@ -58,6 +59,12 @@ export function ChatDock() {
   useEffect(() => {
     if (open && latest) store(seenKey(slug), String(latest));
   }, [open, latest, slug]);
+  // The ⌘K palette's "Open chat" (components/command-palette.tsx).
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_CHAT_DOCK, show);
+    return () => window.removeEventListener(OPEN_CHAT_DOCK, show);
+  }, []);
   // A remembered channel that's since been removed falls back to #site.
   useEffect(() => {
     if (data === null && slug !== DEFAULT) store(CHANNEL_KEY, DEFAULT);

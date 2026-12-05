@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { authClient } from "@/lib/auth-client";
+import { openPalette, SearchIcon, useModKey } from "./command-palette";
 import { Logo } from "./logo";
 
 const NAV = [
@@ -19,6 +20,7 @@ export function TopBar() {
   const pathname = usePathname();
   const me = useQuery(api.profiles.me);
   const status = me?.profile?.status;
+  const mod = useModKey();
   const claimOrganizer = useMutation(api.profiles.claimOrganizer);
   const needsClaim = !!me?.isAdmin && status !== "accepted";
   useEffect(() => {
@@ -64,6 +66,19 @@ export function TopBar() {
           )}
         </nav>
         <div className="order-2 flex items-center gap-x-5 text-[15px] font-medium whitespace-nowrap sm:order-3">
+          <button
+            type="button"
+            onClick={openPalette}
+            aria-label="Search"
+            title={`Search (${mod.trim()}K)`}
+            className="border-line text-muted hover:border-ink hover:text-ink flex items-center gap-2 rounded-lg border px-2.5 py-2 text-sm transition-colors sm:py-1.5"
+          >
+            <SearchIcon size={16} />
+            <span className="hidden lg:inline">Search</span>
+            <kbd className="bg-surface-2 hidden rounded px-1.5 font-mono text-[11px] sm:inline">
+              {mod}K
+            </kbd>
+          </button>
           {status !== "accepted" && (
             <Link
               href="/rsvp"
