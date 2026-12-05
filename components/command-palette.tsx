@@ -628,9 +628,11 @@ function Row({ item, busy, onSelect }: { item: Item; busy: boolean; onSelect: ()
         {item.icon}
       </span>
       <span className="min-w-0 flex-1">
+        {/* Titles keep their full width and the subtitle truncates first (a long title still
+            truncates at the row's width). In the @bot row the question truncates instead. */}
         <span className="flex min-w-0 items-baseline gap-2">
           <span
-            className={`truncate ${item.kind === "memo" ? "font-serif text-[15.5px]" : "text-[15px]"} ${bot ? "text-agent-text font-medium" : ""}`}
+            className={`truncate ${bot ? "" : "max-w-full shrink-0"} ${item.kind === "memo" ? "font-serif text-[15.5px]" : "text-[15px]"} ${bot ? "text-agent-text font-medium" : ""}`}
           >
             <Highlight text={item.title} ranges={item.ranges ?? []} />
           </span>
