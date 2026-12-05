@@ -27,7 +27,8 @@ import { AgentGlyph } from "./logo";
 // idle, refreshed on every open) and are ranked on the client, so typing never waits on the
 // network. Full-text hits (convex/search.ts#text) stream in underneath.
 //
-// Prefixes narrow it: ">" commands, "@" people, "#" channels.
+// Prefixes narrow it: ">" commands, "@" people, "#" channels. Tab flips the query into a question
+// for @bot (posted in #site); Tab again goes back to searching.
 
 export const OPEN_PALETTE = "command-palette-open";
 export const openPalette = () => window.dispatchEvent(new Event(OPEN_PALETTE));
@@ -99,6 +100,7 @@ export function CommandPalette() {
   const [recent, setRecent] = useState<Recent[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const newTab = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -146,18 +148,21 @@ export function CommandPalette() {
     if (!next) {
       setQuery("");
       setError(null);
+      setAsking(false);
     }
   };
 
   // Prefix modes.
-  const mode = query.startsWith(">")
-    ? "commands"
-    : query.startsWith("@")
-      ? "people"
-      : query.startsWith("#")
-        ? "channels"
-        : "all";
-  const q = (mode === "all" ? query : query.slice(1)).trim();
+  const mode = asking
+    ? "ask"
+    : query.startsWith(">")
+      ? "commands"
+      : query.startsWith("@")
+        ? "people"
+        : query.startsWith("#")
+          ? "channels"
+          : "all";
+  const q = (mode === "all" || mode === "ask" ? query : query.slice(1)).trim();
 
   // Full text, a beat behind the keyboard. The last answer stays up (dimmed) while the next loads.
   const deferred = useDeferredValue(q);
@@ -192,6 +197,7 @@ export function CommandPalette() {
         const id = await send({ channelId: site._id, body: `@bot ${question}` });
         setOpen(false);
         setQuery("");
+        setAsking(false);
         if (id) router.push(`/chat/${site.slug}/${id}`);
       } catch (err) {
         setError(err instanceof ConvexError ? String(err.data) : "Couldn’t send that. Try again.");
@@ -352,6 +358,20 @@ export function CommandPalette() {
         })
         .sort((a, b) => b.score! - a.score! || (recency.get(b.id) ?? 0) - (recency.get(a.id) ?? 0));
 
+    const ask: Item = {
+      id: "bot:ask",
+      kind: "bot",
+      title: q ? `Ask @bot: ${q}` : "Type a question for @bot",
+      sub:
+        me === null
+          ? "Sign in to ask"
+          : me && !canAsk
+            ? "RSVP to ask"
+            : `Posts in #${site?.slug ?? "site"} and opens the thread`,
+      icon: <AgentGlyph size={18} />,
+      run: () => (q ? askBot(q) : undefined),
+    };
+    if (mode === "ask") return [{ heading: "Ask @bot", items: [ask] }];
     // Nothing typed: where you've been, then where you might go.
     if (!q && mode === "all") {
       const recents: Item[] = recent.map((r) => ({
@@ -420,19 +440,6 @@ export function CommandPalette() {
       stale,
     }));
 
-    const ask: Item = {
-      id: "bot:ask",
-      kind: "bot",
-      title: `Ask @bot: ${q}`,
-      sub:
-        me === null
-          ? "Sign in to ask"
-          : me && !canAsk
-            ? "RSVP to ask"
-            : `Posts in #${site?.slug ?? "site"} and opens the thread`,
-      icon: <AgentGlyph size={18} />,
-      run: () => askBot(q),
-    };
     // A question goes to @bot first, unless a title matches it outright.
     const question = /\?\s*$/.test(q) || /^(how|what|why|who|when|where|can|does|is)\b/i.test(q);
     const strong = (instant[0]?.items[0]?.score ?? 0) >= 40;
@@ -489,39 +496,63 @@ export function CommandPalette() {
       onValueChange={setValue}
       onKeyDown={(e) => {
         if (e.key === "Enter") newTab.current = e.metaKey || e.ctrlKey;
+        // Tab turns the query into a question for @bot, and back.
+        if (e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          setAsking((a) => !a);
+          setError(null);
+        }
         // Backspace on an empty prefix ("@") leaves the mode.
-        if (e.key === "Backspace" && mode !== "all" && query.length === 1) setQuery("");
+        if (e.key === "Backspace" && mode !== "all" && mode !== "ask" && query.length === 1)
+          setQuery("");
       }}
       overlayClassName="cmdk-overlay fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px]"
       contentClassName="cmdk-panel fixed top-[10vh] left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-[640px] -translate-x-1/2 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_70px_-10px_rgba(17,17,17,0.35)] sm:top-[14vh]"
     >
       <div className="border-line flex items-center gap-3 border-b px-4">
-        <span className="text-muted">
-          <SearchIcon />
+        <span className={asking ? "text-agent" : "text-muted"}>
+          {asking ? <AgentGlyph size={18} /> : <SearchIcon />}
         </span>
-        {mode !== "all" && (
+        {asking && (
+          <span className="bg-agent-tint text-agent-text -mr-1 shrink-0 rounded-md px-1.5 py-0.5 font-mono text-xs whitespace-nowrap">
+            @bot in #{site?.slug ?? "site"}
+          </span>
+        )}
+        {mode !== "all" && mode !== "ask" && (
           <span className="bg-agent-tint text-agent-text -mr-1 rounded-md px-1.5 py-0.5 font-mono text-xs">
             {mode}
           </span>
         )}
         <Command.Input
-          value={mode === "all" ? query : query.slice(1)}
-          onValueChange={(v) => setQuery(mode === "all" ? v : query[0] + v)}
+          value={mode === "all" || mode === "ask" ? query : query.slice(1)}
+          onValueChange={(v) => setQuery(mode === "all" || mode === "ask" ? v : query[0] + v)}
           placeholder={
-            mode === "people"
-              ? "Find a person…"
-              : mode === "channels"
-                ? "Find a channel…"
-                : mode === "commands"
-                  ? "Run a command…"
-                  : "Search memos, people, chat… or ask @bot"
+            mode === "ask"
+              ? "Ask @bot a question or for a change…"
+              : mode === "people"
+                ? "Find a person…"
+                : mode === "channels"
+                  ? "Find a channel…"
+                  : mode === "commands"
+                    ? "Run a command…"
+                    : "Search memos, people, chat… or ask @bot"
           }
           className="placeholder:text-muted/70 h-14 flex-1 bg-transparent text-[17px] outline-none"
         />
         {busy && <Spinner />}
-        <kbd className="border-line text-muted hidden rounded-md border px-1.5 py-0.5 font-mono text-[11px] sm:block">
-          esc
-        </kbd>
+        <button
+          type="button"
+          onClick={() => setAsking((a) => !a)}
+          title={asking ? "Back to search (Tab)" : "Ask @bot instead (Tab)"}
+          className={`hidden shrink-0 items-center gap-1.5 rounded-md border px-1.5 py-0.5 font-mono text-[11px] sm:flex ${
+            asking
+              ? "border-agent/40 bg-agent-tint text-agent-text"
+              : "border-line text-muted hover:text-ink"
+          }`}
+        >
+          {asking ? "search" : "ai"}
+          <span className="opacity-70">tab</span>
+        </button>
       </div>
       {error && <p className="bg-reject-tint text-reject px-4 py-2 text-sm">{error}</p>}
       <Command.List
@@ -534,7 +565,7 @@ export function CommandPalette() {
             <div className="text-muted px-3 py-6 text-center text-sm">Loading…</div>
           </Command.Loading>
         )}
-        {flat.length === 0 && (
+        {flat.length === 0 && mode !== "ask" && (
           <div className="text-muted px-3 py-10 text-center text-sm">
             {index ? "Nothing matches." : "Loading…"}
           </div>
@@ -561,7 +592,7 @@ export function CommandPalette() {
       </Command.List>
       <div className="border-line bg-surface-2 text-muted hidden items-center justify-between gap-4 border-t px-4 py-2 text-xs sm:flex">
         <span>
-          <Kbd>&gt;</Kbd> commands <Kbd>@</Kbd> people <Kbd>#</Kbd> channels
+          <Kbd>&gt;</Kbd> commands <Kbd>@</Kbd> people <Kbd>#</Kbd> channels <Kbd>tab</Kbd> ask @bot
         </span>
         <span className="flex items-center gap-3">
           <span>
@@ -603,7 +634,13 @@ function Row({ item, busy, onSelect }: { item: Item; busy: boolean; onSelect: ()
           >
             <Highlight text={item.title} ranges={item.ranges ?? []} />
           </span>
-          {item.sub && <span className="text-muted min-w-0 truncate text-[13px]">{item.sub}</span>}
+          {item.sub && (
+            <span
+              className={`text-muted text-[13px] ${bot ? "shrink-0 whitespace-nowrap" : "min-w-0 truncate"}`}
+            >
+              {item.sub}
+            </span>
+          )}
         </span>
         {item.snippet && (
           <span className="text-muted mt-0.5 line-clamp-2 block text-[13px] leading-snug">

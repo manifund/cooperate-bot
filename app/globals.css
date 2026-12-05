@@ -302,12 +302,6 @@ a.mention-pill:hover {
 }
 
 /* ⌘K palette (components/command-palette.tsx) */
-.cmdk-overlay[data-state="open"] {
-  animation: cmdk-fade 140ms ease-out;
-}
-.cmdk-panel[data-state="open"] {
-  animation: cmdk-in 160ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
-}
 .cmdk-panel[data-state="closed"],
 .cmdk-overlay[data-state="closed"] {
   animation: cmdk-fade 90ms ease-in reverse;
@@ -315,12 +309,6 @@ a.mention-pill:hover {
 @keyframes cmdk-fade {
   from {
     opacity: 0;
-  }
-}
-@keyframes cmdk-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -6px) scale(0.98);
   }
 }
 @media (prefers-reduced-motion: reduce) {
