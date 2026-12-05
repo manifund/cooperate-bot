@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
+import { DEV_EMAIL_DOMAIN, devLoginEnabled } from "./dev";
 
 type Ctx = QueryCtx | MutationCtx;
 
@@ -8,6 +9,8 @@ type Ctx = QueryCtx | MutationCtx;
 const ADMIN_EMAILS = ["akrolsmir@gmail.com"];
 
 export function isAdminEmail(email: string) {
+  // /dev/login?as=admin is an organizer, on backends where dev login is on.
+  if (devLoginEnabled() && email.toLowerCase() === `admin@${DEV_EMAIL_DOMAIN}`) return true;
   const fromEnv = (process.env.ADMIN_EMAILS ?? "").split(",");
   return [...ADMIN_EMAILS, ...fromEnv]
     .map((e) => e.trim().toLowerCase())
