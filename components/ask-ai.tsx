@@ -24,8 +24,8 @@ export function AskAi() {
         <h2 className="text-2xl font-black tracking-[-0.02em]">Let your AI RSVP for you</h2>
       </div>
       <p className="mt-3 leading-snug">
-        It already knows your work. It drafts the answers, you check them, and one link brings them
-        back here, filled in. About a minute.
+        It drafts the answers, you check them, and one link brings them back here, filled in. About
+        a minute.
       </p>
 
       <div className="mt-5 flex flex-wrap gap-2.5">
