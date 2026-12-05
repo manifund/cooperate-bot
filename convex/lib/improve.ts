@@ -20,12 +20,17 @@ export const SANDBOX_ROOT = "/vercel/cooperate-bot";
 export const AGENT_MODEL = "anthropic/claude-opus-5.5"; // OpenRouter slug, for code runs
 export const ANSWER_MODEL = "anthropic/claude-opus-5.5"; // answers questions in chat
 export const MERGE_REVIEW_MODEL = "anthropic/claude-opus-5.5";
+// Decides whether a message without @bot is still meant for the bot (AUTO_REPLY_CHANNELS).
+export const ADDRESSED_MODEL = "anthropic/claude-haiku-5.5";
 
 // The word that calls the bot in chat. Any channel, top-level or in a thread.
 export const MENTION = /(^|[^\w@])@bot\b/i;
 export function mentionsBot(text: string) {
   return MENTION.test(text);
 }
+// Channels (by slug) where the bot also answers messages that seem meant for it without the
+// mention: a small model reads each one (improvements.checkAddressed).
+export const AUTO_REPLY_CHANNELS = ["site"];
 
 // The bot's profile, seeded by convex/seed.ts (it also authors the starter memos).
 export const BOT_EMAIL = "bot@cooperate.bot";

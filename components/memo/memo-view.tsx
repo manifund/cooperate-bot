@@ -232,6 +232,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
               <HereNow crowd={presence.crowd} />
             </div>
           )}
+          <PublicNote href={canEditBody ? `/memos/${memo.slug}` : "/rsvp"} />
           {editorEl}
           <section aria-label="Comments" className="mt-10">
             {commentsList("general")}
@@ -274,7 +275,10 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
           <article className="mx-auto max-w-[760px] px-5 py-10 sm:px-10">
             <Title id={memo._id} title={memo.title} editable={editable} />
             <Byline memo={memo} />
-            <div className="mt-8">{editorEl}</div>
+            <div className="mt-8">
+              <PublicNote href={canEditBody ? `/memos/${memo.slug}` : "/rsvp"} />
+              {editorEl}
+            </div>
             <div className="mt-10">{reacts}</div>
             {(canParticipate || threads.some((t) => !t.anchorId)) && (
               <section aria-label="Comments on the whole memo" className="mt-10">
@@ -295,6 +299,33 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
         </aside>
       </div>
     </div>
+  );
+}
+
+// Shown on every memo: who can read it and who can change it. "edit" goes to the
+// editable page if you can edit, otherwise to the RSVP form.
+function PublicNote({ href }: { href: string }) {
+  return (
+    <aside
+      aria-label="Public memo"
+      className="border-line bg-surface-2 mb-8 flex gap-3 rounded-xl border px-4 py-3 font-sans text-sm"
+    >
+      <span aria-hidden className="bg-ink mt-1.5 size-2 shrink-0 rounded-full" />
+      <div>
+        <p className="text-ink font-bold">Public memo</p>
+        <p className="text-muted mt-0.5">
+          Almost all of{" "}
+          <a href="https://cooperate.bot" className="text-ink underline">
+            cooperate.bot
+          </a>{" "}
+          is public - readable by any human and LLM. Attendees can{" "}
+          <Link href={href} className="text-ink underline">
+            edit
+          </Link>
+          .
+        </p>
+      </div>
+    </aside>
   );
 }
 
