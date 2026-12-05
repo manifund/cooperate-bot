@@ -129,7 +129,7 @@ export const importMany = internalMutation({
   },
 });
 
-// /crm: every invite and every other non-bot profile, one row each, joined by email.
+// /admin People tab: every invite and every other non-bot profile, one row each, joined by email.
 export const crm = query({
   args: {},
   handler: async (ctx) => {
@@ -159,6 +159,8 @@ export const crm = query({
       rsvpNote: p?.note,
       memoIdea: p?.memoIdea,
       aiAlong: p?.aiAlong,
+      bio: p?.bio,
+      url: p?.url,
       addedAt: Math.min(i?._creationTime ?? Infinity, p?._creationTime ?? Infinity),
     });
     const out = invites.map((i) => {
@@ -171,7 +173,7 @@ export const crm = query({
   },
 });
 
-// Inline edits from /crm. Dates are ms; null clears them.
+// Edits from the People tab of /admin. Dates are ms; null clears them.
 export const updateCrm = mutation({
   args: {
     ids: v.array(v.id("invites")),

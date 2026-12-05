@@ -61,12 +61,7 @@ export function TopBar() {
           </Link>
           {me?.isAdmin && (
             <Link href="/admin" className="no-underline">
-              RSVPs
-            </Link>
-          )}
-          {me?.isAdmin && (
-            <Link href="/crm" className="no-underline">
-              CRM
+              Admin
             </Link>
           )}
           {me && (

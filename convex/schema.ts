@@ -79,7 +79,7 @@ export default defineSchema({
     location: v.optional(v.string()),
     notes: v.optional(v.string()),
     public: v.boolean(),
-    // Organizer outreach, for /crm: when the invite email went out, and the last nudge.
+    // Organizer outreach, for /admin: when the invite email went out, and the last nudge.
     invitedAt: v.optional(v.number()),
     repingedAt: v.optional(v.number()),
   }).index("by_email", ["email"]),
