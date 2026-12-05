@@ -30,6 +30,7 @@ export async function insertMessage(
     body: string;
     parentId?: Id<"messages">;
     improvementId?: Id<"improvements">;
+    images?: Id<"_storage">[];
   },
 ) {
   if (args.parentId) {
@@ -54,4 +55,22 @@ export async function postAsBot(
 ) {
   const authorId = await ensureBot(ctx);
   return await insertMessage(ctx, { ...args, authorId });
+}
+
+// Says hello in #general the first time someone is accepted, once per person.
+export async function welcome(ctx: MutationCtx, profileId: Id<"profiles">) {
+  const p = await ctx.db.get(profileId);
+  if (!p || p.bot || p.welcomed || p.status !== "accepted") return;
+  if (p.name.includes("@")) return; // invited without a name: never post an email
+  await ctx.db.patch(p._id, { welcomed: true });
+  const general = await ctx.db
+    .query("channels")
+    .withIndex("by_slug", (q) => q.eq("slug", "general"))
+    .unique();
+  if (!general) return;
+  const about = p.affiliation ? ` from ${p.affiliation}` : "";
+  await postAsBot(ctx, {
+    channelId: general._id,
+    body: `Welcome, ${p.name}${about}! Glad you’re joining us.`,
+  });
 }

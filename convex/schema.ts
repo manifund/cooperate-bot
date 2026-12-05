@@ -59,6 +59,7 @@ export default defineSchema({
     aiAlong: v.optional(aiAlong), // "Bringing an AI along?"
     status: rsvpStatus,
     bot: v.optional(v.boolean()), // the cooperate.bot system account (seeded memos)
+    welcomed: v.optional(v.boolean()), // the bot has said hello in #general (lib/bot.ts#welcome)
   })
     .index("by_email", ["email"])
     .index("by_status", ["status"]),
@@ -107,6 +108,15 @@ export default defineSchema({
     .index("by_memo", ["memoId"])
     .index("by_target_profile_emoji", ["memoId", "commentId", "profileId", "emoji"]),
 
+  // Images people have uploaded (pasted, dropped or picked) into memos and chat. Files live
+  // in Convex file storage; this records who put each one there. See convex/files.ts.
+  uploads: defineTable({
+    storageId: v.id("_storage"),
+    authorId: v.id("profiles"),
+    contentType: v.string(),
+    size: v.number(),
+  }).index("by_storage", ["storageId"]),
+
   channels: defineTable({
     slug: v.string(),
     name: v.string(),
@@ -125,6 +135,7 @@ export default defineSchema({
     replyCount: v.optional(v.number()),
     lastReplyAt: v.optional(v.number()),
     improvementId: v.optional(v.id("improvements")), // the bot's live card for a run
+    images: v.optional(v.array(v.id("_storage"))), // attached images (convex/files.ts)
   })
     .index("by_channel", ["channelId"])
     .index("by_channel_parent", ["channelId", "parentId"])

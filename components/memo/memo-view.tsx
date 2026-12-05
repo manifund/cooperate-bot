@@ -36,6 +36,8 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
   const editorRef = useRef<Editor | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const flushRef = useRef<(() => Promise<void>) | null>(null);
+  const insertImagesRef = useRef<((files: File[]) => void) | null>(null);
+  const [upload, setUpload] = useState<string | null>(null);
   const [mode, setMode] = useState<"editing" | "reading">("editing");
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -141,9 +143,11 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
         onAnchorClick={focusThread}
         onAnchorsChange={setAnchors}
         onStatus={setStatus}
+        onUploadStatus={setUpload}
         flushRef={flushRef}
         cursors={cursors}
         onCursor={presence.setCursor}
+        insertImagesRef={insertImagesRef}
       />
       {canCommentInline && selection && !pending && (
         <button
@@ -167,8 +171,10 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
     />
   );
 
-  const commentsList = (
+  const commentsList = (only?: "inline" | "general") => (
     <CommentsList
+      only={only}
+      reacts={variant !== "home"}
       threads={threads}
       repliesTo={repliesTo}
       anchors={anchors}
@@ -206,7 +212,6 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             </div>
           )}
           {editorEl}
-          <div className="mt-8">{reacts}</div>
           <p className="text-muted mt-8 text-base">
             Everything is publicly readable, by people and by LLMs. Accepted attendees can comment,
             react and submit memos.
@@ -219,9 +224,12 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
               </>
             )}
           </p>
+          <section aria-label="Comments" className="mt-10">
+            {commentsList("general")}
+          </section>
         </article>
         <aside aria-label="Margin comments" className="xl:pt-56">
-          {commentsList}
+          {commentsList("inline")}
         </aside>
         <div className="lg:hidden">
           <MemoSidebar variant="home" current={memo.slug} />
@@ -250,6 +258,8 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             <Toolbar
               editor={editor}
               status={status}
+              upload={upload}
+              onImages={(files) => insertImagesRef.current?.(files)}
               onComment={startInline}
               canComment={!!selection}
             />
@@ -269,7 +279,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             count={threads.filter((t) => !t.resolved).length}
           />
           <div className="p-5">
-            {tab === "comments" ? commentsList : <AgentTab slug={memo.slug} />}
+            {tab === "comments" ? commentsList() : <AgentTab slug={memo.slug} />}
           </div>
         </aside>
       </div>
@@ -366,15 +376,21 @@ function DocHeader({
 function Toolbar({
   editor,
   status,
+  upload,
+  onImages,
   onComment,
   canComment,
 }: {
   editor: Editor;
   status: SaveStatus;
+  upload: string | null;
+  onImages: (files: File[]) => void;
   onComment: () => void;
   canComment: boolean;
 }) {
   const c = () => editor.chain().focus();
+  const picker = useRef<HTMLInputElement>(null);
+  const uploading = !!upload?.endsWith("…");
   const btn = "rounded-lg px-3 py-2 hover:bg-surface";
   return (
     <div className="border-line sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b bg-white/95 px-5 py-2.5 backdrop-blur sm:px-10">
@@ -398,6 +414,26 @@ function Toolbar({
       <button className={btn} onClick={() => c().toggleBulletList().run()}>
         List
       </button>
+      <button
+        className={btn}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => picker.current?.click()}
+        title="Add an image (or paste or drop one into the memo)"
+      >
+        Image
+      </button>
+      <input
+        ref={picker}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          if (files.length) onImages(files);
+        }}
+      />
       <span className="bg-line mx-1 h-6 w-px" />
       <button
         onMouseDown={(e) => e.preventDefault()}
@@ -409,14 +445,18 @@ function Toolbar({
         Comment
       </button>
       <span
-        className={`ml-auto text-sm ${status === "error" ? "text-reject" : "text-muted"}`}
+        className={`ml-auto text-sm ${
+          status === "error" || (upload && !uploading) ? "text-reject" : "text-muted"
+        }`}
         aria-live="polite"
       >
-        {status === "saving"
-          ? "Saving…"
-          : status === "error"
-            ? "Not saved. Check your connection."
-            : "Saved"}
+        {upload
+          ? upload
+          : status === "saving"
+            ? "Saving…"
+            : status === "error"
+              ? "Not saved. Check your connection."
+              : "Saved"}
       </span>
     </div>
   );

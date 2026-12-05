@@ -21,6 +21,7 @@ export function Thread({
   reactions,
   active = false,
   orphaned = false,
+  reacts = true,
   onFocus,
 }: {
   root: Comment;
@@ -30,6 +31,7 @@ export function Thread({
   reactions: Reaction[];
   active?: boolean;
   orphaned?: boolean;
+  reacts?: boolean;
   onFocus?: () => void;
 }) {
   const comment = useMutation(api.memos.comment);
@@ -47,12 +49,17 @@ export function Thread({
         quote={root.quote}
         orphaned={orphaned}
         myProfileId={myProfileId}
-        reactions={reactions}
-        canReact={canReply}
+        reactions={reacts ? reactions : []}
+        canReact={reacts && canReply}
       />
       {replies.map((r) => (
         <div key={r._id} className="border-human mt-3 border-l-2 pl-3">
-          <CommentBody c={r} myProfileId={myProfileId} reactions={reactions} canReact={canReply} />
+          <CommentBody
+            c={r}
+            myProfileId={myProfileId}
+            reactions={reacts ? reactions : []}
+            canReact={reacts && canReply}
+          />
         </div>
       ))}
       {canReply && (

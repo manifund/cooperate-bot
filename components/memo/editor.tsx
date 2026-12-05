@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, type RefObject } from "react";
 import type { Cursor } from "@/lib/presence";
+import { imageFiles, uploadError, useUploadImage } from "@/lib/upload-image";
 import { CommentMark } from "./comment-mark";
 import { PresenceCursors, setRemoteCursors, type RemoteCursor } from "./presence-cursors";
 
@@ -23,9 +25,11 @@ export function MemoEditor({
   onAnchorClick,
   onAnchorsChange,
   onStatus,
+  onUploadStatus,
   flushRef,
   cursors,
   onCursor,
+  insertImagesRef,
 }: {
   body: string;
   editable: boolean;
@@ -35,14 +39,19 @@ export function MemoEditor({
   onAnchorClick: (id: string) => void;
   onAnchorsChange: (ids: string[]) => void;
   onStatus: (s: SaveStatus) => void;
+  onUploadStatus: (message: string | null) => void;
   flushRef: RefObject<(() => Promise<void>) | null>;
   cursors: RemoteCursor[];
   onCursor: (c: Cursor | undefined) => void;
+  insertImagesRef: RefObject<((files: File[]) => void) | null>;
 }) {
   const wrapper = useRef<HTMLDivElement>(null);
   const synced = useRef(body); // the last body we know the server has
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const uploadImage = useUploadImage();
+  // Pasted and dropped images; the editor's handlers are set once, so they read this ref.
+  const insertImages = useRef<(files: File[], at?: number) => void>(() => {});
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -52,8 +61,26 @@ export function MemoEditor({
       Placeholder.configure({ placeholder: "Start writing your memo…" }),
       CommentMark,
       PresenceCursors,
+      Image.configure({ HTMLAttributes: { loading: "lazy" } }),
     ],
     content: parse(body),
+    editorProps: {
+      handlePaste: (view, event) => {
+        const files = imageFiles(event.clipboardData);
+        if (!view.editable || !files.length) return false;
+        event.preventDefault();
+        insertImages.current(files);
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        const files = imageFiles(event.dataTransfer);
+        if (moved || !view.editable || !files.length) return false;
+        event.preventDefault();
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+        insertImages.current(files, at);
+        return true;
+      },
+    },
     onCreate: ({ editor }) => {
       onReady(editor);
       onAnchorsChange(anchorIds(editor));
@@ -114,9 +141,36 @@ export function MemoEditor({
     }
   }
 
-  // Lets the page save right away (before attaching an inline comment).
+  // Lets the page save right away (before attaching an inline comment), and add images from
+  // the toolbar.
   useEffect(() => {
+    // Uploads each image, then puts it in the memo where it was pasted or dropped (or at the
+    // cursor). Uploads run one at a time so several images land in order.
+    insertImages.current = async (files, at) => {
+      if (!editor) return;
+      let pos = at ?? editor.state.selection.to;
+      for (const [i, file] of files.entries()) {
+        onUploadStatus(
+          files.length > 1 ? `Uploading image ${i + 1} of ${files.length}…` : "Uploading image…",
+        );
+        try {
+          const { url } = await uploadImage(file);
+          pos = Math.min(pos, editor.state.doc.content.size);
+          editor
+            .chain()
+            .insertContentAt(pos, { type: "image", attrs: { src: url, alt: altFrom(file) } })
+            .run();
+          pos = editor.state.selection.to;
+        } catch (e) {
+          onUploadStatus(uploadError(e));
+          setTimeout(() => onUploadStatus(null), 6000);
+          return;
+        }
+      }
+      onUploadStatus(null);
+    };
     flushRef.current = editor ? () => flush(editor) : null;
+    insertImagesRef.current = editor ? (files) => insertImages.current(files) : null;
   });
 
   useEffect(() => {
@@ -166,6 +220,14 @@ export function MemoEditor({
       <EditorContent editor={editor} />
     </div>
   );
+}
+
+// A file name like "IMG_2041.png" says nothing; "chart of trade volume.png" might.
+function altFrom(file: File) {
+  const name = file.name.replace(/\.[a-z0-9]+$/i, "");
+  return /^(image|img|screenshot|screen shot|pasted|clipboard)[\W_\d]/i.test(`${name} `)
+    ? ""
+    : name;
 }
 
 function parse(body: string) {

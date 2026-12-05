@@ -4,13 +4,23 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Avatar } from "@/components/avatar";
 import { BotCardById } from "@/components/bot-card";
 import { HereNow } from "@/components/here-now";
-import { Linkify } from "@/components/linkify";
+import { ChatText, mentionPattern, mentions } from "@/components/chat-text";
 import { Logo } from "@/components/logo";
 import { api } from "@/convex/_generated/api";
+import { imageFiles, uploadError, useUploadImage, type Uploaded } from "@/lib/upload-image";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { usePresence, type PresenceRow } from "@/lib/presence";
@@ -19,6 +29,49 @@ type Message = NonNullable<FunctionReturnType<typeof api.chat.messages>>["messag
 type Presence = ReturnType<typeof usePresence>;
 
 const mentionsBot = (text: string) => /(^|[^\w@])@bot\b/i.test(text);
+
+// Who and what can be @- or #-mentioned, and who's reading, for the composer and message rows.
+type Suggestion = { key: string; label: string; insert: string; hint?: string; image?: string };
+type Mentions = {
+  people: Suggestion[];
+  channels: Suggestion[];
+  pattern: RegExp | null;
+  myId?: Id<"profiles">;
+  myName?: string;
+};
+const MentionsContext = createContext<Mentions>({ people: [], channels: [], pattern: null });
+
+function useMentionData(channels?: Doc<"channels">[], me?: { profile?: Doc<"profiles"> | null }) {
+  const attendees = useQuery(api.profiles.attendees);
+  return useMemo<Mentions>(() => {
+    const people: Suggestion[] = [
+      { key: "bot", label: "bot", insert: "bot", hint: "asks the site’s bot" },
+      ...(attendees ?? []).map((p) => ({
+        key: p._id,
+        label: p.name,
+        insert: p.name,
+        hint: p.affiliation,
+        image: p.image ?? undefined,
+      })),
+    ];
+    const rooms: Suggestion[] = (channels ?? []).map((c) => ({
+      key: c._id,
+      label: c.name,
+      insert: c.slug,
+      hint: c.description,
+    }));
+    return {
+      people,
+      channels: rooms,
+      pattern: mentionPattern(
+        people.map((p) => p.insert),
+        rooms.map((c) => c.insert),
+      ),
+      myId: me?.profile?._id,
+      myName: me?.profile?.name,
+    };
+  }, [attendees, channels, me?.profile?._id, me?.profile?.name]);
+}
 
 // The chat fills the screen under the top bar: channels on the left, the channel in the middle,
 // and an open thread on the right. On phones each of those is its own screen.
@@ -29,106 +82,109 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
   const threadHref = (id: string) => `/chat/${slug}/${id}`;
   const canPost = !!me?.canParticipate;
   const signedIn = !!me;
+  const mentionData = useMentionData(channels, me ?? undefined);
   // One room per channel, thread pane included; typing says which composer.
   const presence = usePresence(`chat:${slug}`);
   const rooms = useQuery(api.presence.rooms, { prefix: "chat:" });
 
   return (
-    <main
-      className={`chat-shell mx-auto grid min-h-0 w-full max-w-[1360px] flex-1 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] xl:border-x ${
-        threadId ? "lg:grid-cols-[220px_minmax(0,1fr)_420px]" : ""
-      } border-line`}
-    >
-      <aside className="border-line bg-surface-2 hidden min-h-0 flex-col overflow-y-auto border-r px-3 py-5 md:flex">
-        <h2 className="text-muted px-2.5 text-sm font-medium">Channels</h2>
-        <ul className="mt-2 space-y-0.5">
-          {channels?.map((c) => (
-            <li key={c._id}>
-              <Link
-                href={`/chat/${c.slug}`}
-                aria-current={c.slug === slug ? "page" : undefined}
-                className="hover:bg-surface hover:text-ink aria-[current=page]:bg-ink flex items-baseline gap-1.5 rounded-lg px-2.5 py-1.5 no-underline aria-[current=page]:text-white"
-              >
-                <span aria-hidden className="opacity-50">
-                  #
-                </span>
-                {c.name}
-                <ChannelFaces people={rooms?.[`chat:${c.slug}`] ?? []} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <Link
-          href="/improvements"
-          className="text-muted hover:bg-surface mt-auto flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm no-underline"
-        >
-          <Logo size={18} />
-          What @bot has done
-        </Link>
-      </aside>
-
-      <section className={`min-h-0 flex-col ${threadId ? "hidden lg:flex" : "flex"}`}>
-        {data === null ? (
-          <Empty>
-            There’s no #{slug} channel.{" "}
-            <Link href="/chat/general" className="underline">
-              Go to #general
-            </Link>
-          </Empty>
-        ) : (
-          <>
-            <header className="border-line border-b">
-              <div className="hidden items-baseline gap-3 px-6 py-3.5 md:flex">
-                <h1 className="shrink-0 text-lg font-semibold">
-                  <span aria-hidden className="text-muted font-normal">
-                    #{" "}
+    <MentionsContext.Provider value={mentionData}>
+      <main
+        className={`chat-shell mx-auto grid min-h-0 w-full max-w-[1360px] flex-1 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] xl:border-x ${
+          threadId ? "lg:grid-cols-[220px_minmax(0,1fr)_420px]" : ""
+        } border-line`}
+      >
+        <aside className="border-line bg-surface-2 hidden min-h-0 flex-col overflow-y-auto border-r px-3 py-5 md:flex">
+          <h2 className="text-muted px-2.5 text-sm font-medium">Channels</h2>
+          <ul className="mt-2 space-y-0.5">
+            {channels?.map((c) => (
+              <li key={c._id}>
+                <Link
+                  href={`/chat/${c.slug}`}
+                  aria-current={c.slug === slug ? "page" : undefined}
+                  className="hover:bg-surface hover:text-ink aria-[current=page]:bg-ink flex items-baseline gap-1.5 rounded-lg px-2.5 py-1.5 no-underline aria-[current=page]:text-white"
+                >
+                  <span aria-hidden className="opacity-50">
+                    #
                   </span>
-                  {data?.channel.name ?? slug}
-                </h1>
-                <p className="text-muted min-w-0 truncate text-sm">{data?.channel.description}</p>
-                <div className="ml-auto shrink-0 self-center">
-                  <HereNow crowd={presence.crowd} size={22} />
-                </div>
-              </div>
-              <ChannelTabs channels={channels} slug={slug} />
-            </header>
-            <Scroller>
-              {data && data.messages.length === 0 && (
-                <Empty>Nothing in #{data.channel.name} yet. Start the conversation.</Empty>
-              )}
-              <MessageList
-                messages={data?.messages ?? []}
-                threadHref={threadHref}
-                openThread={threadId}
-                canPost={canPost}
-              />
-            </Scroller>
-            {data && (
-              <Composer
-                key={data.channel._id}
-                channelId={data.channel._id}
-                placeholder={`Message #${data.channel.name}`}
-                canPost={canPost}
-                signedIn={signedIn}
-                threadHref={threadHref}
-                presence={presence}
-              />
-            )}
-          </>
-        )}
-      </section>
+                  {c.name}
+                  <ChannelFaces people={rooms?.[`chat:${c.slug}`] ?? []} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link
+            href="/improvements"
+            className="text-muted hover:bg-surface mt-auto flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm no-underline"
+          >
+            <Logo size={18} />
+            What @bot has done
+          </Link>
+        </aside>
 
-      {threadId && data && (
-        <Thread
-          id={threadId}
-          channel={data.channel}
-          closeHref={`/chat/${slug}`}
-          canPost={canPost}
-          signedIn={signedIn}
-          presence={presence}
-        />
-      )}
-    </main>
+        <section className={`min-h-0 flex-col ${threadId ? "hidden lg:flex" : "flex"}`}>
+          {data === null ? (
+            <Empty>
+              There’s no #{slug} channel.{" "}
+              <Link href="/chat/general" className="underline">
+                Go to #general
+              </Link>
+            </Empty>
+          ) : (
+            <>
+              <header className="border-line border-b">
+                <div className="hidden items-baseline gap-3 px-6 py-3.5 md:flex">
+                  <h1 className="shrink-0 text-lg font-semibold">
+                    <span aria-hidden className="text-muted font-normal">
+                      #{" "}
+                    </span>
+                    {data?.channel.name ?? slug}
+                  </h1>
+                  <p className="text-muted min-w-0 truncate text-sm">{data?.channel.description}</p>
+                  <div className="ml-auto shrink-0 self-center">
+                    <HereNow crowd={presence.crowd} size={22} />
+                  </div>
+                </div>
+                <ChannelTabs channels={channels} slug={slug} />
+              </header>
+              <Scroller>
+                {data && data.messages.length === 0 && (
+                  <Empty>Nothing in #{data.channel.name} yet. Start the conversation.</Empty>
+                )}
+                <MessageList
+                  messages={data?.messages ?? []}
+                  threadHref={threadHref}
+                  openThread={threadId}
+                  canPost={canPost}
+                />
+              </Scroller>
+              {data && (
+                <Composer
+                  key={data.channel._id}
+                  channelId={data.channel._id}
+                  placeholder={`Message #${data.channel.name}`}
+                  canPost={canPost}
+                  signedIn={signedIn}
+                  threadHref={threadHref}
+                  presence={presence}
+                />
+              )}
+            </>
+          )}
+        </section>
+
+        {threadId && data && (
+          <Thread
+            id={threadId}
+            channel={data.channel}
+            closeHref={`/chat/${slug}`}
+            canPost={canPost}
+            signedIn={signedIn}
+            presence={presence}
+          />
+        )}
+      </main>
+    </MentionsContext.Provider>
   );
 }
 
@@ -229,11 +285,16 @@ function MessageRow({
 }) {
   const bot = !!m.author?.bot;
   const name = m.author?.name ?? "Someone";
+  const { pattern, myId, myName } = useContext(MentionsContext);
+  const remove = useMutation(api.chat.remove);
+  const mine = !!myId && m.authorId === myId && !m.improvementId && !m.replyCount;
+  const forMe = !mine && !!myName && !m.improvementId && mentions(m.body, myName);
+  const canThread = !!threadHref && !!canReply && !m.replyCount;
   return (
     <div
       className={`group relative grid grid-cols-[36px_minmax(0,1fr)] gap-x-3 rounded-xl px-2 sm:px-3 ${
         grouped ? "py-0.5" : "mt-2 pt-2 pb-1"
-      } ${open ? "bg-agent-tint" : "hover:bg-surface-2"}`}
+      } ${open ? "bg-agent-tint" : forMe ? "bg-human-tint" : "hover:bg-surface-2"}`}
     >
       <div className="pt-0.5">
         {grouped ? (
@@ -251,7 +312,7 @@ function MessageRow({
           <p className="flex items-baseline gap-2 leading-tight">
             <span className={`font-semibold ${bot ? "text-agent-text" : ""}`}>{name}</span>
             <time className="text-muted text-xs">{clock(m._creationTime)}</time>
-            {threadHref && canReply && !m.replyCount && (
+            {canThread && threadHref && (
               <Link
                 href={threadHref(m._id)}
                 className="text-muted ml-auto hidden text-xs no-underline pointer-coarse:inline"
@@ -259,15 +320,29 @@ function MessageRow({
                 Reply
               </Link>
             )}
+            {mine && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm("Delete this message?")) void remove({ id: m._id });
+                }}
+                className={`text-muted hidden text-xs pointer-coarse:inline ${canThread ? "" : "ml-auto"}`}
+              >
+                Delete
+              </button>
+            )}
           </p>
         )}
         {m.improvementId ? (
           <BotCardById id={m.improvementId} />
         ) : (
-          <p className="mt-0.5 max-w-[72ch] font-serif text-[1.0625rem] leading-[1.55] break-words whitespace-pre-wrap">
-            <Linkify text={m.body} />
-          </p>
+          m.body && (
+            <p className="mt-0.5 max-w-[72ch] font-serif text-[1.0625rem] leading-[1.55] break-words whitespace-pre-wrap">
+              <ChatText text={m.body} pattern={pattern} myName={myName} />
+            </p>
+          )
         )}
+        {m.imageUrls.length > 0 && <MessageImages urls={m.imageUrls} />}
         {threadHref && !!m.replyCount && (
           <Link
             href={threadHref(m._id)}
@@ -278,16 +353,58 @@ function MessageRow({
           </Link>
         )}
       </div>
-      {threadHref && canReply && !m.replyCount && (
-        <Link
-          href={threadHref(m._id)}
-          aria-label={`Reply to ${name} in a thread`}
-          className="border-line text-muted hover:text-agent-text absolute top-1 right-2 flex items-center gap-1.5 rounded-lg border bg-white px-2 py-1 text-xs no-underline opacity-0 shadow-sm group-hover:opacity-100 focus:opacity-100 pointer-coarse:hidden"
-        >
-          <ThreadIcon />
-          Reply
-        </Link>
+      {(canThread || mine) && (
+        <div className="border-line absolute top-1 right-2 flex overflow-hidden rounded-lg border bg-white text-xs opacity-0 shadow-sm group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:hidden">
+          {canThread && threadHref && (
+            <Link
+              href={threadHref(m._id)}
+              aria-label={`Reply to ${name} in a thread`}
+              className="text-muted hover:text-agent-text flex items-center gap-1.5 px-2 py-1 no-underline"
+            >
+              <ThreadIcon />
+              Reply
+            </Link>
+          )}
+          {mine && (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm("Delete this message?")) void remove({ id: m._id });
+              }}
+              className="text-muted hover:text-reject border-line px-2 py-1 not-first:border-l"
+            >
+              Delete
+            </button>
+          )}
+        </div>
       )}
+    </div>
+  );
+}
+
+// Attached images, each opening full size in a new tab.
+function MessageImages({ urls }: { urls: string[] }) {
+  return (
+    <div className="mt-1.5 mb-0.5 flex flex-wrap gap-2">
+      {urls.map((url) => (
+        <a
+          key={url}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="border-line block overflow-hidden rounded-xl border bg-white"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- Convex storage URLs, any size */}
+          <img
+            src={url}
+            alt=""
+            loading="lazy"
+            className={`block w-auto object-contain ${
+              urls.length === 1 ? "max-h-80 max-w-full sm:max-w-[min(100%,28rem)]" : "h-36 max-w-60"
+            }`}
+          />
+        </a>
+      ))}
     </div>
   );
 }
@@ -319,6 +436,15 @@ function Thread({
 }) {
   const data = useQuery(api.chat.thread, { id });
   const replies = data?.replies.length ?? 0;
+  const router = useRouter();
+  // Escape closes the thread, unless something else (like the suggestion menu) used it.
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) router.push(closeHref);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router, closeHref]);
   return (
     <section
       aria-label="Thread"
@@ -379,6 +505,41 @@ function Thread({
   );
 }
 
+// The text being typed after an @ or # just before the caret, if any (up to two words, for full names).
+function activeToken(text: string, caret: number) {
+  const m = /(?:^|[^\p{L}\p{N}_@#])([@#])([^\s@#]*(?: [^\s@#]*)?)$/u.exec(text.slice(0, caret));
+  return m ? { kind: m[1] as "@" | "#", query: m[2], start: caret - m[2].length - 1 } : null;
+}
+
+function matchSuggestions(list: Suggestion[], query: string) {
+  const q = query.toLowerCase();
+  return list
+    .filter((s) => {
+      const label = s.label.toLowerCase();
+      return (
+        label.startsWith(q) ||
+        s.insert.toLowerCase().startsWith(q) ||
+        label.split(/\s+/).some((w) => w.startsWith(q))
+      );
+    })
+    .slice(0, 6);
+}
+
+const draftKey = (id: string) => `chat-draft:${id}`;
+function readDraft(id: string) {
+  try {
+    return typeof window === "undefined" ? "" : (window.localStorage.getItem(draftKey(id)) ?? "");
+  } catch {
+    return "";
+  }
+}
+function saveDraft(id: string, text: string) {
+  try {
+    if (text) window.localStorage.setItem(draftKey(id), text);
+    else window.localStorage.removeItem(draftKey(id));
+  } catch {}
+}
+
 function Composer({
   channelId,
   parentId,
@@ -399,8 +560,37 @@ function Composer({
   const send = useMutation(api.chat.send);
   const router = useRouter();
   const box = useRef<HTMLTextAreaElement>(null);
-  const [body, setBody] = useState("");
+  const draftId = parentId ?? channelId;
+  const [body, setBody] = useState(() => readDraft(draftId));
+  const [caret, setCaret] = useState(0);
+  const [picked, setPicked] = useState(0);
+  const [dismissed, setDismissed] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attached, setAttached] = useState<Attachment[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const uploadImage = useUploadImage();
+  const { people, channels } = useContext(MentionsContext);
+  const uploading = attached.some((a) => !a.uploaded);
+  const canSend = (!!body.trim() || attached.length > 0) && !uploading;
+
+  const token = activeToken(body, caret);
+  const options =
+    token && token.start !== dismissed
+      ? matchSuggestions(token.kind === "@" ? people : channels, token.query)
+      : [];
+  const open = options.length > 0 && !(options.length === 1 && options[0].insert === token?.query);
+  const active = Math.min(picked, options.length - 1);
+
+  // Focus the box when it appears, on a keyboard; on phones that would pop the keyboard up.
+  useEffect(() => {
+    if (!canPost || window.matchMedia("(pointer: coarse)").matches) return;
+    const el = box.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+    resize();
+  }, [canPost]);
 
   // "Typing" lasts while there's a draft and a keystroke in the last few seconds.
   const where = parentId ?? "channel";
@@ -447,24 +637,102 @@ function Composer({
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }
 
+  function update(text: string) {
+    setBody(text);
+    saveDraft(draftId, text);
+    typed(text);
+  }
+
+  function choose(s: Suggestion) {
+    if (!token) return;
+    const before = body.slice(0, token.start) + token.kind + s.insert + " ";
+    const after = body.slice(caret).replace(/^ /, "");
+    update(before + after);
+    setCaret(before.length);
+    setPicked(0);
+    requestAnimationFrame(() => {
+      const el = box.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(before.length, before.length);
+      resize();
+    });
+  }
+
+  // Uploads images as soon as they're pasted, dropped or picked; the message sends once they're up.
+  function attach(files: File[]) {
+    const room = MAX_ATTACHMENTS - attached.length;
+    if (files.length > room) setError(`Attach up to ${MAX_ATTACHMENTS} images at a time.`);
+    else setError(null);
+    for (const file of files.slice(0, Math.max(0, room))) {
+      const key = `${Date.now()}-${Math.random()}`;
+      const preview = URL.createObjectURL(file);
+      setAttached((xs) => [...xs, { key, preview }]);
+      uploadImage(file).then(
+        (uploaded) => setAttached((xs) => xs.map((a) => (a.key === key ? { ...a, uploaded } : a))),
+        (e) => {
+          URL.revokeObjectURL(preview);
+          setAttached((xs) => xs.filter((a) => a.key !== key));
+          setError(uploadError(e));
+        },
+      );
+    }
+    box.current?.focus();
+  }
+
+  function detach(key: string) {
+    setAttached((xs) => {
+      const gone = xs.find((a) => a.key === key);
+      if (gone) URL.revokeObjectURL(gone.preview);
+      return xs.filter((a) => a.key !== key);
+    });
+  }
+
   async function submit() {
     const text = body.trim();
-    if (!text) return;
-    setBody("");
-    typed("");
+    if (!canSend) return;
+    const sending = attached;
+    const images = sending.flatMap((a) => (a.uploaded ? [a.uploaded.storageId] : []));
+    update("");
+    setAttached([]);
     setError(null);
     requestAnimationFrame(resize);
     try {
-      const id = await send({ channelId, body: text, parentId });
+      const id = await send({
+        channelId,
+        body: text,
+        parentId,
+        ...(images.length ? { images } : {}),
+      });
+      sending.forEach((a) => URL.revokeObjectURL(a.preview));
       // The bot answers in the message's thread, so open it.
       if (id && threadHref && mentionsBot(text)) router.push(threadHref(id));
     } catch (e) {
-      setBody(text);
+      update(text);
+      setAttached(sending);
       setError(e instanceof ConvexError ? String(e.data) : "Your message didn't send. Try again.");
     }
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (open && !e.nativeEvent.isComposing) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const n = options.length;
+        setPicked((active + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        choose(options[active]);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setDismissed(token?.start ?? null);
+        return;
+      }
+    }
     // Enter sends on a keyboard; on phones the return key makes a new line and the button sends.
     const touch = window.matchMedia("(pointer: coarse)").matches;
     if (e.key === "Enter" && !e.shiftKey && !touch && !e.nativeEvent.isComposing) {
@@ -473,59 +741,205 @@ function Composer({
     }
   }
 
+  const syncCaret = () => setCaret(box.current?.selectionStart ?? 0);
+
   return (
-    <div className="px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+    <div className="relative px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+      {open && (
+        <ul
+          id={`suggest-${draftId}`}
+          role="listbox"
+          aria-label={token?.kind === "@" ? "People" : "Channels"}
+          className="border-line absolute right-3 bottom-full left-3 z-10 mb-1 overflow-hidden rounded-xl border bg-white py-1 shadow-[0_4px_16px_rgba(17,17,17,0.08)] sm:right-5 sm:left-5"
+        >
+          {options.map((s, i) => (
+            <li
+              key={s.key}
+              id={`suggest-${draftId}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                choose(s);
+              }}
+              onMouseEnter={() => setPicked(i)}
+              className="aria-selected:bg-agent-tint flex cursor-pointer items-center gap-2.5 px-3 py-1.5"
+            >
+              {token?.kind === "#" ? (
+                <span aria-hidden className="text-muted w-6 text-center">
+                  #
+                </span>
+              ) : s.key === "bot" ? (
+                <Logo size={24} />
+              ) : (
+                <Avatar name={s.label} image={s.image} size={24} />
+              )}
+              <span className="font-medium">{s.label}</span>
+              {s.hint && <span className="text-muted min-w-0 truncate text-sm">{s.hint}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
       {typing}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
-        className="border-line focus-within:border-agent flex items-end gap-2 rounded-2xl border bg-white py-1.5 pr-1.5 pl-4 shadow-[0_1px_2px_rgba(17,17,17,0.04)]"
+        onDragOver={(e) => {
+          if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+        }}
+        onDrop={(e) => {
+          setDragging(false);
+          const files = imageFiles(e.dataTransfer);
+          if (!files.length) return;
+          e.preventDefault();
+          attach(files);
+        }}
+        className={`focus-within:border-agent rounded-2xl border bg-white shadow-[0_1px_2px_rgba(17,17,17,0.04)] ${
+          dragging ? "border-agent bg-agent-tint" : "border-line"
+        }`}
       >
-        <textarea
-          ref={box}
-          value={body}
-          onChange={(e) => {
-            setBody(e.target.value);
-            typed(e.target.value);
-            resize();
-          }}
-          onKeyDown={onKeyDown}
-          rows={1}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          className="max-h-[200px] min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base leading-6 focus:outline-none focus-visible:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={!body.trim()}
-          aria-label="Send"
-          className="bg-ink hover:bg-agent disabled:bg-surface disabled:text-muted flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white transition-colors"
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-            <path
-              d="M8 13V3M3.5 7.5 8 3l4.5 4.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+        {attached.length > 0 && (
+          <ul aria-label="Attached images" className="flex flex-wrap gap-2 px-3 pt-3">
+            {attached.map((a) => (
+              <li key={a.key} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a local preview */}
+                <img
+                  src={a.preview}
+                  alt=""
+                  className={`border-line h-16 w-16 rounded-lg border object-cover ${
+                    a.uploaded ? "" : "opacity-50"
+                  }`}
+                />
+                {!a.uploaded && (
+                  <span className="text-muted absolute inset-0 flex items-center justify-center text-[11px] font-medium">
+                    Uploading…
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => detach(a.key)}
+                  aria-label="Remove image"
+                  className="bg-ink absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full text-white shadow"
+                >
+                  <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden>
+                    <path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" strokeWidth="2.25" />
+                  </svg>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex items-end gap-1 py-1.5 pr-1.5 pl-1.5">
+          <button
+            type="button"
+            onClick={() => picker.current?.click()}
+            aria-label="Attach images"
+            title="Attach images (or paste or drop them here)"
+            className="text-muted hover:text-ink hover:bg-surface flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+          >
+            <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden>
+              <rect
+                x="2.75"
+                y="3.75"
+                width="14.5"
+                height="12.5"
+                rx="2"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              />
+              <circle cx="7.25" cy="8" r="1.5" fill="currentColor" />
+              <path
+                d="m3.5 14.5 4.25-4 3 2.75 2.5-2.25 3.5 3.25"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (files.length) attach(files);
+            }}
+          />
+          <textarea
+            ref={box}
+            value={body}
+            onChange={(e) => {
+              update(e.target.value);
+              setCaret(e.target.selectionStart);
+              setPicked(0);
+              resize();
+            }}
+            onKeyDown={onKeyDown}
+            onPaste={(e) => {
+              const files = imageFiles(e.clipboardData);
+              if (!files.length) return;
+              e.preventDefault();
+              attach(files);
+            }}
+            onSelect={syncCaret}
+            onBlur={() => setDismissed(token?.start ?? null)}
+            onFocus={() => setDismissed(null)}
+            rows={1}
+            placeholder={placeholder}
+            aria-label={placeholder}
+            role="combobox"
+            aria-expanded={open}
+            aria-autocomplete="list"
+            aria-controls={open ? `suggest-${draftId}` : undefined}
+            aria-activedescendant={open ? `suggest-${draftId}-${active}` : undefined}
+            className="max-h-[200px] min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-base leading-6 focus:outline-none focus-visible:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!canSend}
+            aria-label="Send"
+            className="bg-ink hover:bg-agent disabled:bg-surface disabled:text-muted flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white transition-colors"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+              <path
+                d="M8 13V3M3.5 7.5 8 3l4.5 4.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
       </form>
       {error ? (
         <p className="text-reject mt-1.5 px-1 text-sm">{error}</p>
       ) : (
         <p className="text-muted mt-1.5 hidden px-1 text-xs sm:block">
           Mention <span className="text-agent-text font-mono">@bot</span> to ask a question or
-          request a change to this site. Shift+Enter for a new line.
+          request a change to this site. Type @ or # to mention someone or a channel. Paste or drop
+          images to attach them. Shift+Enter for a new line.
         </p>
       )}
     </div>
   );
 }
+
+const MAX_ATTACHMENTS = 10;
+type Attachment = { key: string; preview: string; uploaded?: Uploaded };
 
 // "Austin is typing…" above a composer. Always takes its line, so the chat doesn't jump.
 function Typing({ rows, where }: { rows: PresenceRow[]; where: string }) {
