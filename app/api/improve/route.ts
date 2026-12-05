@@ -9,14 +9,27 @@
 // could be read out. It gets the OpenRouter key and a random key that only works for its own
 // run while it's going (convex/runner.ts). Pushing, the PR, and the merge decision happen here,
 // in lib/improve-finish.ts.
+//
+// Runs start from a saved snapshot with the repo cloned and its dependencies installed
+// (lib/improve-snapshot.ts), and fetch the branch they need on top. Without one (the first
+// run, or after it expired) they clone from git, and the snapshot gets rebuilt afterwards.
 import { randomBytes } from "node:crypto";
 import { Sandbox } from "@vercel/sandbox";
 import { ConvexHttpClient } from "convex/browser";
+import { after } from "next/server";
 import type { FunctionArgs } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { REPO, RUN_TIMEOUT_MS, hashRunToken } from "@/convex/lib/improve";
+import { REPO, RUN_TIMEOUT_MS, SANDBOX_ROOT, hashRunToken } from "@/convex/lib/improve";
 import { finishRun, parseResult } from "@/lib/improve-finish";
+import {
+  INSTALL_BUN,
+  baseSnapshot,
+  checkoutRef,
+  dropSnapshot,
+  refreshSnapshot,
+  type BaseSnapshot,
+} from "@/lib/improve-snapshot";
 import { serverSecret } from "@/lib/server-secret";
 import { TimedOut, deadline, fitsAnotherTry, withTimeLimit, type Deadline } from "@/lib/time-limit";
 
@@ -77,6 +90,10 @@ export async function POST(req: Request) {
   });
   if (!brief) return Response.json({ ok: true, skipped: true });
   const report = reporter(convex, id);
+  // Rebuild the snapshot if it's missing or old, once this run is on its way. It gets what's
+  // left of this request's time; a rebuild that won't fit waits for the next run.
+  after(() => refreshSnapshot(convex, by));
+  let snapshot = await baseSnapshot(convex);
 
   let lastError: unknown;
   for (let attempt = 0; attempt < START_ATTEMPTS; attempt++) {
@@ -109,21 +126,42 @@ export async function POST(req: Request) {
     const sb = <T>(what: string, ms: number, call: (signal: AbortSignal) => Promise<T>) =>
       withTimeLimit(what, ms, call, by);
     let sandbox: Sandbox | null = null;
-    try {
-      // A follow-up on an open PR starts from that PR's branch.
-      sandbox = await sb("create", CREATE_MS, (signal) =>
-        Sandbox.create({
-          source: {
-            type: "git",
-            url: `https://github.com/${REPO}.git`,
-            depth: 50,
-            ...(brief!.prNumber ? { revision: brief!.branch } : {}),
-          },
-          resources: { vcpus: 4 },
-          timeout: RUN_TIMEOUT_MS,
-          signal,
-        }),
+    // A follow-up on an open PR starts from that PR's branch.
+    const ref = brief!.prNumber ? brief!.branch : "main";
+    // Throwaway: stopping it shouldn't save another snapshot.
+    const opts = { resources: { vcpus: 4 }, timeout: RUN_TIMEOUT_MS, persistent: false };
+    const create = (source: BaseSnapshot | null) =>
+      sb("create", CREATE_MS, (signal) =>
+        source
+          ? Sandbox.create({
+              source: { type: "snapshot", snapshotId: source.snapshotId },
+              ...opts,
+              signal,
+            })
+          : Sandbox.create({
+              source: {
+                type: "git",
+                url: `https://github.com/${REPO}.git`,
+                depth: 50,
+                ...(brief!.prNumber ? { revision: brief!.branch } : {}),
+              },
+              ...opts,
+              signal,
+            }),
       );
+    let from = snapshot;
+    try {
+      if (from) {
+        sandbox = await create(from).catch((err) => {
+          if (err instanceof TimedOut) throw err;
+          // Gone or broken: forget it and clone instead (and a rebuild follows this run).
+          console.error("improve: couldn't start from the snapshot", from!.snapshotId, err);
+          void dropSnapshot(convex, from!.snapshotId);
+          snapshot = from = null;
+          return null;
+        });
+      }
+      if (!sandbox) sandbox = await create(null);
       const box = sandbox;
       await report({ patch: { sandboxId: box.name } });
       await sb("writeFiles", CALL_MS, (signal) =>
@@ -136,14 +174,17 @@ export async function POST(req: Request) {
           cmd: "bash",
           args: [
             "-c",
-            `set -e; command -v bun >/dev/null || [ -x ~/.bun/bin/bun ] || curl -fsSL https://bun.sh/install | bash; rm -rf ${RUNNER_DIR}; mkdir -p ${RUNNER_DIR}; git fetch -q --depth=1 origin ${RUNNER_REF}; git archive FETCH_HEAD ${RUNNER_FILES} | tar -x -C ${RUNNER_DIR}`,
+            `set -e; ${from ? `${checkoutRef(ref)}; ` : ""}${INSTALL_BUN}; rm -rf ${RUNNER_DIR}; mkdir -p ${RUNNER_DIR}; git fetch -q --depth=1 origin ${RUNNER_REF}; git archive FETCH_HEAD ${RUNNER_FILES} | tar -x -C ${RUNNER_DIR}`,
           ],
+          cwd: SANDBOX_ROOT,
           signal,
         }),
       );
       if (setup.exitCode !== 0)
         throw new Error(`setup failed: ${(await setup.stderr()).slice(-500)}`);
-      await report({ step: "Installing the site’s code" }).catch(() => {});
+      await report({
+        step: from ? "Starting from the saved copy of the site" : "Installing the site’s code",
+      }).catch(() => {});
       await sb("starting the runner", CALL_MS, (signal) =>
         box.runCommand({
           cmd: "bash",
@@ -151,6 +192,7 @@ export async function POST(req: Request) {
             "-c",
             `export PATH="$HOME/.bun/bin:$PATH"; bun ${RUNNER_DIR}/scripts/improve-runner.ts > /tmp/runner.log 2>&1`,
           ],
+          cwd: SANDBOX_ROOT,
           detached: true,
           env: {
             IMPROVEMENT_ID: id,
@@ -166,6 +208,11 @@ export async function POST(req: Request) {
       return sandbox;
     } catch (err) {
       if (sandbox) await stopByName(sandbox.name);
+      // If the snapshot might be the problem, the next try clones instead.
+      if (from && !(err instanceof TimedOut)) {
+        void dropSnapshot(convex, from.snapshotId);
+        snapshot = null;
+      }
       throw err;
     }
   }

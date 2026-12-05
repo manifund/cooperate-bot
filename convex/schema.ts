@@ -173,6 +173,16 @@ export default defineSchema({
     .index("by_pr", ["prNumber"])
     .index("by_status", ["status"]),
 
+  // The saved sandbox @bot code runs start from (lib/improve-snapshot.ts). One row, key "base".
+  sandboxSnapshots: defineTable({
+    key: v.string(),
+    snapshotId: v.optional(v.string()), // Vercel Sandbox snapshot
+    commit: v.optional(v.string()), // the main commit it was built from
+    builtAt: v.optional(v.number()),
+    expiresAt: v.optional(v.number()),
+    refreshingSince: v.optional(v.number()), // a rebuild is going (SNAPSHOT_LEASE_MS)
+  }).index("by_key", ["key"]),
+
   // What each run did, step by step, for /improvements/<number>.
   improvementLogs: defineTable({
     improvementId: v.id("improvements"),
