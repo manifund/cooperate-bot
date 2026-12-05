@@ -29,6 +29,7 @@ import type * as memos from "../memos.js";
 import type * as presence from "../presence.js";
 import type * as profiles from "../profiles.js";
 import type * as runner from "../runner.js";
+import type * as search from "../search.js";
 import type * as seed from "../seed.js";
 import type * as server from "../server.js";
 
@@ -60,6 +61,7 @@ declare const fullApi: ApiFromModules<{
   presence: typeof presence;
   profiles: typeof profiles;
   runner: typeof runner;
+  search: typeof search;
   seed: typeof seed;
   server: typeof server;
 }>;

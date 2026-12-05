@@ -82,7 +82,8 @@ export default defineSchema({
     updatedBy: v.id("profiles"),
   })
     .index("by_updated", ["updatedAt"])
-    .index("by_slug", ["slug"]),
+    .index("by_slug", ["slug"])
+    .searchIndex("search_text", { searchField: "text" }), // the ⌘K palette (convex/search.ts)
 
   // Inline comments carry anchorId (the id on the highlighted span in the memo);
   // comments at the bottom of the memo don't. Replies set parentId.
@@ -141,7 +142,8 @@ export default defineSchema({
   })
     .index("by_channel", ["channelId"])
     .index("by_channel_parent", ["channelId", "parentId"])
-    .index("by_parent", ["parentId"]),
+    .index("by_parent", ["parentId"])
+    .searchIndex("search_body", { searchField: "body" }), // the ⌘K palette (convex/search.ts)
 
   // @bot runs: one row per request. The bot's card in the thread renders from here
   // (components/bot-card.tsx). See convex/improvements.ts.

@@ -300,3 +300,20 @@ a.mention-pill:hover {
 .chat-prose .ProseMirror .mention-pill {
   cursor: default;
 }
+
+/* ⌘K palette (components/command-palette.tsx) */
+.cmdk-panel[data-state="closed"],
+.cmdk-overlay[data-state="closed"] {
+  animation: cmdk-fade 90ms ease-in reverse;
+}
+@keyframes cmdk-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cmdk-overlay,
+  .cmdk-panel {
+    animation: none !important;
+  }
+}
