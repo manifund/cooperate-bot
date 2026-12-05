@@ -1047,14 +1047,7 @@ function Composer({
           </button>
         </div>
       </form>
-      {error ? (
-        <p className="text-reject mt-1.5 px-1 text-sm">{error}</p>
-      ) : (
-        <p className="text-muted mt-1.5 hidden px-1 text-xs sm:block">
-          Mention <span className="text-agent-text font-mono">@bot</span> to ask a question or
-          request a change to this site.
-        </p>
-      )}
+      {error && <p className="text-reject mt-1.5 px-1 text-sm">{error}</p>}
     </div>
   );
 }
