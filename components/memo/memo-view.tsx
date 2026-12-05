@@ -52,10 +52,10 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
   const presence = usePresence(`memo:${memo._id}`);
   const cursors = useMemo(
     () =>
-      presence.others.flatMap((r): RemoteCursor[] =>
+      presence.peers.flatMap((r): RemoteCursor[] =>
         r.name && r.cursor ? [{ session: r.session, name: r.name, cursor: r.cursor }] : [],
       ),
-    [presence.others],
+    [presence.peers],
   );
 
   const comments = useMemo(() => (discussion?.comments ?? []) as Comment[], [discussion]);

@@ -88,31 +88,49 @@ export function usePresence(room: string | null) {
     [send],
   );
 
-  // Everyone but this tab, and everyone but this person (their other tabs included).
-  const { others, crowd } = useMemo(() => {
-    const mine = rows?.find((r) => r.session === session)?.who;
-    const others = (rows ?? []).filter((r) => r.session !== session);
-    return { others, crowd: people(others.filter((r) => !mine || r.who !== mine)) };
-  }, [rows, session]);
-  return { others, crowd, setCursor, setTyping };
+  // Who this tab is signed in as, read off its own row. Remembered while the row is briefly
+  // missing (just after joining, or after the tab was hidden), so you never see yourself.
+  const [mine, setMine] = useState<{ auth: boolean; who?: string }>({ auth: isAuthenticated });
+  const ownWho = rows?.find((r) => r.session === session)?.who;
+  if (mine.auth !== isAuthenticated) setMine({ auth: isAuthenticated });
+  else if (ownWho && ownWho !== mine.who) setMine({ auth: isAuthenticated, who: ownWho });
+  const me = isAuthenticated ? mine.who : undefined;
+
+  // Everyone else: one row per signed-in person (their latest tab) plus each signed-out tab.
+  // Neither this tab nor this person's other tabs.
+  const { peers, crowd } = useMemo(() => {
+    const peers = onePerPerson(
+      (rows ?? []).filter((r) => r.session !== session && (!me || r.who !== me)),
+    );
+    return { peers, crowd: people(peers) };
+  }, [rows, session, me]);
+  return { me, peers, crowd, setCursor, setTyping };
 }
 
-// Distinct named people (one per person, however many tabs), plus how many signed-out
-// visitors there are.
+// Rows come oldest heartbeat first, and every cursor move or keystroke beats, so a person's
+// last row is the tab they're using.
+function onePerPerson(rows: PresenceRow[]) {
+  const out: PresenceRow[] = [];
+  const at = new Map<string, number>();
+  for (const r of rows) {
+    const i = r.who && r.name ? at.get(r.who) : undefined;
+    if (i === undefined) {
+      if (r.who && r.name) at.set(r.who, out.length);
+      out.push(r);
+    } else out[i] = r;
+  }
+  return out;
+}
+
+// Named people, plus how many signed-out tabs there are. Expects rows from onePerPerson.
 export type Crowd = ReturnType<typeof people>;
 
 function people(rows: PresenceRow[]) {
   const named: Person[] = [];
   let anonymous = 0;
   for (const r of rows) {
-    if (!r.who || !r.name) anonymous++;
-    else {
-      // Rows come oldest heartbeat first, so a person's latest tab wins.
-      const i = named.findIndex((p) => p.who === r.who);
-      const person = { who: r.who, name: r.name, image: r.image };
-      if (i === -1) named.push(person);
-      else named[i] = person;
-    }
+    if (r.who && r.name) named.push({ who: r.who, name: r.name, image: r.image });
+    else anonymous++;
   }
   return { named, anonymous };
 }
