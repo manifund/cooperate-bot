@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Composer, Thread, agentOf, type Comment } from "./comments";
 import type { Reaction } from "./reactions";
@@ -155,12 +155,28 @@ export function CommentsList({
     };
   }, [aligned, relayout, anchors, threads]);
 
+  // Cards land in place on first layout and only glide when they move after that.
+  const [placed, setPlaced] = useState(false);
+  useEffect(() => {
+    if (placed || !tops.size) return;
+    const id = requestAnimationFrame(() => setPlaced(true));
+    return () => cancelAnimationFrame(id);
+  }, [placed, tops]);
+
   const card = (key: string, node: ReactNode) => (
     <div
       key={key}
       data-card={key}
       id={key === "pending" ? undefined : `thread-${key}`}
-      className={aligned ? "absolute inset-x-0 transition-[top] duration-200 ease-out" : ""}
+      className={
+        aligned
+          ? `absolute inset-x-0 ${placed ? "transition-[top] duration-200 ease-out" : ""}`
+          : // Before the page knows the screen is wide (the server render), keep margin
+            // cards hidden there rather than show them stacked and then jump.
+            locate
+            ? "xl:invisible"
+            : ""
+      }
       style={
         aligned
           ? { top: tops.get(key) ?? 0, visibility: tops.has(key) ? "visible" : "hidden" }

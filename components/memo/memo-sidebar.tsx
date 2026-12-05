@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { useSeededQuery } from "@/lib/seeded-query";
 import { memoPath } from "@/lib/memo-path";
 
 type Row = NonNullable<ReturnType<typeof useQuery<typeof api.memos.list>>>[number];
@@ -18,7 +19,7 @@ const label = "mb-2.5 font-mono text-xs tracking-[0.06em] text-muted uppercase";
 
 // The memo tree. "home" is the homepage's ALL MEMOS list; "doc" splits out your drafts.
 export function MemoSidebar({ current, variant }: { current?: string; variant: "home" | "doc" }) {
-  const memos = useQuery(api.memos.list);
+  const memos = useSeededQuery(api.memos.list);
   const drafts = memos?.filter((m) => m.draft) ?? [];
   const published = memos?.filter((m) => !m.draft) ?? [];
 

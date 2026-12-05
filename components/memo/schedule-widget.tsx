@@ -3,8 +3,8 @@
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { useSeededQuery } from "@/lib/seeded-query";
 import { event } from "@/lib/event";
 import { slotMemos } from "@/lib/schedule";
 import { ScheduleNode } from "./schedule-node";
@@ -38,7 +38,7 @@ const ROOM_STYLES = [
 const roomStyle = (i: number) => ROOM_STYLES[i % ROOM_STYLES.length];
 
 export function SessionGrid() {
-  const memos = useQuery(api.memos.list);
+  const memos = useSeededQuery(api.memos.list);
   if (!memos) return <div className="bg-surface h-80 animate-pulse rounded-2xl" />;
   const { rows, waiting } = slotMemos(memos);
   // A time column, then one column per room (stacked on phones).

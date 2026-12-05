@@ -92,7 +92,8 @@ export function TopBar() {
               RSVP
             </Link>
           )}
-          {me === null && (
+          {/* Also while sign-in loads, so cached pages match what signed-out readers end up with. */}
+          {!me && (
             <Link href={`/sign-in?next=${encodeURIComponent(pathname)}`} className="no-underline">
               Sign in
             </Link>

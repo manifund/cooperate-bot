@@ -4,7 +4,8 @@ import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import type { AnyExtension, Content } from "@tiptap/core";
+import type { AnyExtension, Content, JSONContent } from "@tiptap/core";
+import { renderToReactElement } from "@tiptap/static-renderer/pm/react";
 import { useTiptapSync } from "@convex-dev/prosemirror-sync/tiptap";
 import { sendableSteps } from "prosemirror-collab";
 import { useEffect, useRef, type RefObject } from "react";
@@ -13,7 +14,7 @@ import type { Cursor } from "@/lib/presence";
 import { imageFiles, uploadError, useUploadImage } from "@/lib/upload-image";
 import { CommentMark } from "./comment-mark";
 import { JoinLists } from "./join-lists";
-import { ScheduleWidget } from "./schedule-widget";
+import { ScheduleWidget, SessionGrid } from "./schedule-widget";
 import { PresenceCursors, setRemoteCursors, type RemoteCursor } from "./presence-cursors";
 
 export type Selection = { from: number; to: number; quote: string; top: number };
@@ -87,20 +88,7 @@ function Body({
   const editor = useEditor({
     immediatelyRender: false,
     editable,
-    extensions: [
-      // No trailing node: it would have every reader append a paragraph as their own edit.
-      StarterKit.configure({
-        link: { openOnClick: !editable, autolink: true },
-        trailingNode: false,
-      }),
-      Placeholder.configure({ placeholder: "Start writing your memo…" }),
-      CommentMark,
-      JoinLists,
-      ScheduleWidget,
-      PresenceCursors,
-      Image.configure({ HTMLAttributes: { loading: "lazy" } }),
-      ...(sync ? [sync] : []),
-    ],
+    extensions: [...memoExtensions(editable), PresenceCursors, ...(sync ? [sync] : [])],
     content,
     editorProps: {
       handlePaste: (view, event) => {
@@ -229,7 +217,57 @@ function Body({
         if (id) onAnchorClick(id);
       }}
     >
-      <EditorContent editor={editor} />
+      {editor ? <EditorContent editor={editor} /> : <StaticBody content={content} />}
+    </div>
+  );
+}
+
+function memoExtensions(editable: boolean) {
+  return [
+    // No trailing node: it would have every reader append a paragraph as their own edit.
+    StarterKit.configure({
+      link: { openOnClick: !editable, autolink: true },
+      trailingNode: false,
+    }),
+    Placeholder.configure({ placeholder: "Start writing your memo…" }),
+    CommentMark,
+    JoinLists,
+    ScheduleWidget,
+    Image.configure({ HTMLAttributes: { loading: "lazy" } }),
+  ];
+}
+
+// The memo as plain HTML, shaped like the editor's own DOM, for the server render and the
+// moment before Tiptap mounts. The cached homepage shows its text with no blank flash.
+function StaticBody({ content }: { content: Content }) {
+  if (!content || typeof content !== "object" || Array.isArray(content)) return null;
+  return (
+    <div>
+      <div className="tiptap ProseMirror" translate="no">
+        {renderToReactElement({
+          extensions: memoExtensions(false),
+          content: content as JSONContent,
+          options: {
+            nodeMapping: {
+              // ProseMirror keeps an empty paragraph a line tall with a trailing <br>.
+              paragraph: ({ node, children }) => (
+                <p>{node.childCount ? children : <br className="ProseMirror-trailingBreak" />}</p>
+              ),
+              schedule: () => (
+                <div className="react-renderer node-schedule">
+                  <div
+                    data-node-view-wrapper=""
+                    className="schedule-view my-6 rounded-2xl font-sans"
+                    style={{ whiteSpace: "normal" }}
+                  >
+                    <SessionGrid />
+                  </div>
+                </div>
+              ),
+            },
+          },
+        })}
+      </div>
     </div>
   );
 }
