@@ -99,7 +99,8 @@ export function ChatEditor({
         "aria-label": placeholder,
         "aria-multiline": "true",
         role: "textbox",
-        class: "max-h-[200px] overflow-y-auto px-1 py-1.5 text-base leading-6 break-words",
+        class:
+          "max-h-[200px] overflow-y-auto px-1 py-1.5 font-serif text-base leading-[1.55] break-words",
       },
       handleKeyDown: (view, event) => {
         const ed = editorRef.current;
