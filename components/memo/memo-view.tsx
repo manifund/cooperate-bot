@@ -155,8 +155,10 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
     />
   );
 
-  const commentsList = (
+  const commentsList = (only?: "inline" | "general") => (
     <CommentsList
+      only={only}
+      reacts={variant !== "home"}
       threads={threads}
       repliesTo={repliesTo}
       anchors={anchors}
@@ -189,7 +191,6 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             {memo.title}
           </h1>
           {editorEl}
-          <div className="mt-8">{reacts}</div>
           <p className="text-muted mt-8 text-base">
             Everything is publicly readable, by people and by LLMs. Accepted attendees can comment,
             react and submit memos.
@@ -202,9 +203,12 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
               </>
             )}
           </p>
+          <section aria-label="Comments" className="mt-10">
+            {commentsList("general")}
+          </section>
         </article>
         <aside aria-label="Margin comments" className="xl:pt-56">
-          {commentsList}
+          {commentsList("inline")}
         </aside>
         <div className="lg:hidden">
           <MemoSidebar variant="home" current={memo.slug} />
@@ -253,7 +257,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             count={threads.filter((t) => !t.resolved).length}
           />
           <div className="p-5">
-            {tab === "comments" ? commentsList : <AgentTab slug={memo.slug} />}
+            {tab === "comments" ? commentsList() : <AgentTab slug={memo.slug} />}
           </div>
         </aside>
       </div>
