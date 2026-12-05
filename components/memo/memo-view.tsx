@@ -233,18 +233,6 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             </div>
           )}
           {editorEl}
-          <p className="text-muted mt-8 text-base">
-            Everything is publicly readable, by people and by LLMs. Accepted attendees can comment,
-            react and submit memos.
-            {me?.isAdmin && (
-              <>
-                {" "}
-                <Link href="/memos/home" className="text-ink underline">
-                  Edit this page
-                </Link>
-              </>
-            )}
-          </p>
           <section aria-label="Comments" className="mt-10">
             {commentsList("general")}
           </section>

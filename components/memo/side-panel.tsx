@@ -171,8 +171,10 @@ export function CommentsList({
     </div>
   );
 
+  // A new inline comment's box belongs in the margin, never under the memo.
   const pendingCard =
     pending &&
+    only !== "general" &&
     card(
       "pending",
       <div className="border-human rounded-xl border bg-white p-3.5 shadow-[0_6px_24px_rgba(0,0,0,0.12)] xl:-translate-x-2">
