@@ -57,10 +57,6 @@ export default function Rsvp() {
       <h1 className="mt-3 text-5xl font-black tracking-[-0.04em]">
         {p?.status === "accepted" ? "You’re going" : "Request an invite"}
       </h1>
-      <p className="text-muted mt-3">
-        {event.size}. Organizers review every request. Once you’re in, you can comment, react, chat
-        and write memos.
-      </p>
 
       {fill ? (
         <div className="bg-agent-tint text-agent-text mt-8 rounded-xl p-4">

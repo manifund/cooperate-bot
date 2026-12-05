@@ -1,4 +1,4 @@
-// Humans get circles. (Agents, when they arrive, get rounded squares with a halo:
+// Humans get circles. (Agents get blue robot heads with a halo:
 // see AgentGlyph in ./logo.)
 const COLORS = ["#FF5C8A", "#F2B705", "#1BA37A", "#E8743B", "#8F5BD7", "#2BA3C4"];
 
