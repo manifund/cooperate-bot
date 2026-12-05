@@ -234,18 +234,15 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             </div>
           )}
           {editorEl}
-          {(memo.home || me?.isAdmin) && (
-            <p className="text-muted mt-8 text-base">
-              {memo.home &&
-                "Everything is publicly readable, by people and by LLMs. Accepted attendees can comment, react and submit memos. "}
-              {me?.isAdmin && (
-                <Link href={`/memos/${memo.slug}`} className="text-ink underline">
-                  Edit this page
-                </Link>
-              )}
+          {me?.isAdmin && (
+            <p className="text-muted mt-6 text-base">
+              <Link href={`/memos/${memo.slug}`} className="text-ink underline">
+                Edit this page
+              </Link>
             </p>
           )}
-          <section aria-label="Comments" className="mt-10">
+          <PublicNote />
+          <section aria-label="Comments" className="mt-6">
             {commentsList("general")}
           </section>
         </article>
@@ -288,6 +285,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
             <Byline memo={memo} />
             <div className="mt-8">{editorEl}</div>
             <div className="mt-10">{reacts}</div>
+            <PublicNote />
             {(canParticipate || threads.some((t) => !t.anchorId)) && (
               <section aria-label="Comments on the whole memo" className="mt-10">
                 <p className="text-muted mb-3 font-mono text-xs tracking-[0.06em] uppercase">
@@ -307,6 +305,28 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
         </aside>
       </div>
     </div>
+  );
+}
+
+// Shown at the bottom of every memo, above the comments on the whole memo.
+function PublicNote() {
+  return (
+    <aside
+      aria-label="Public memo"
+      className="border-agent-tint-2 bg-agent-tint mt-10 flex gap-3 rounded-xl border px-4 py-3 font-sans text-sm"
+    >
+      <span aria-hidden className="bg-agent mt-1.5 size-2 shrink-0 rounded-full" />
+      <div>
+        <p className="text-agent-text font-bold">Public memo</p>
+        <p className="text-ink mt-0.5">
+          Almost all of{" "}
+          <a href="https://cooperate.bot" className="text-agent-text underline">
+            cooperate.bot
+          </a>{" "}
+          is public - readable by any human and LLM.
+        </p>
+      </div>
+    </aside>
   );
 }
 
