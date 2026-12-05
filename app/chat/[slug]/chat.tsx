@@ -137,7 +137,9 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
                     #
                   </span>
                   {c.name}
-                  <ChannelFaces people={rooms?.[`chat:${c.slug}`] ?? []} />
+                  <ChannelFaces
+                    people={(rooms?.[`chat:${c.slug}`] ?? []).filter((p) => p.who !== presence.me)}
+                  />
                 </Link>
               </li>
             ))}
@@ -658,7 +660,7 @@ export function Composer({
     },
     [setTyping],
   );
-  const typing = <Typing rows={presence.others} where={where} />;
+  const typing = <Typing rows={presence.peers} where={where} />;
 
   if (!canPost)
     return (
