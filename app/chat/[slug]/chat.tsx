@@ -137,9 +137,7 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
                     #
                   </span>
                   {c.name}
-                  <ChannelFaces
-                    people={(rooms?.[`chat:${c.slug}`] ?? []).filter((p) => p.who !== presence.me)}
-                  />
+                  <ChannelFaces people={rooms?.[`chat:${c.slug}`] ?? []} />
                 </Link>
               </li>
             ))}

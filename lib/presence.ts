@@ -89,22 +89,24 @@ export function usePresence(room: string | null) {
   );
 
   // Who this tab is signed in as, read off its own row. Remembered while the row is briefly
-  // missing (just after joining, or after the tab was hidden), so you never see yourself.
+  // missing (just after joining, or after the tab was hidden).
   const [mine, setMine] = useState<{ auth: boolean; who?: string }>({ auth: isAuthenticated });
   const ownWho = rows?.find((r) => r.session === session)?.who;
   if (mine.auth !== isAuthenticated) setMine({ auth: isAuthenticated });
   else if (ownWho && ownWho !== mine.who) setMine({ auth: isAuthenticated, who: ownWho });
   const me = isAuthenticated ? mine.who : undefined;
 
-  // Everyone else: one row per signed-in person (their latest tab) plus each signed-out tab.
-  // Neither this tab nor this person's other tabs.
-  const { peers, crowd } = useMemo(() => {
-    const peers = onePerPerson(
-      (rows ?? []).filter((r) => r.session !== session && (!me || r.who !== me)),
-    );
-    return { peers, crowd: people(peers) };
+  // others: every other tab, your own included, for cursors and pointers.
+  // peers: everyone else, one row per signed-in person, for the typing line.
+  // crowd: faces of who's here, one per person, you included once you're signed in.
+  const { others, peers, crowd } = useMemo(() => {
+    const all = rows ?? [];
+    const others = all.filter((r) => r.session !== session);
+    const peers = onePerPerson(others.filter((r) => !me || r.who !== me));
+    const here = all.filter((r) => r.session !== session || (r.who && r.name));
+    return { others, peers, crowd: people(onePerPerson(here)) };
   }, [rows, session, me]);
-  return { me, peers, crowd, setCursor, setTyping };
+  return { me, others, peers, crowd, setCursor, setTyping };
 }
 
 // Rows come oldest heartbeat first, and every cursor move or keystroke beats, so a person's
