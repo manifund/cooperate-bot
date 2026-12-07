@@ -23,6 +23,7 @@ import type * as lib_email from "../lib/email.js";
 import type * as lib_improve from "../lib/improve.js";
 import type * as lib_improveLogs from "../lib/improveLogs.js";
 import type * as lib_profiles from "../lib/profiles.js";
+import type * as lib_reacts from "../lib/reacts.js";
 import type * as lib_tools from "../lib/tools.js";
 import type * as lib_viewer from "../lib/viewer.js";
 import type * as mcp from "../mcp.js";
@@ -56,6 +57,7 @@ declare const fullApi: ApiFromModules<{
   "lib/improve": typeof lib_improve;
   "lib/improveLogs": typeof lib_improveLogs;
   "lib/profiles": typeof lib_profiles;
+  "lib/reacts": typeof lib_reacts;
   "lib/tools": typeof lib_tools;
   "lib/viewer": typeof lib_viewer;
   mcp: typeof mcp;

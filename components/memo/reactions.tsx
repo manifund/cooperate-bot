@@ -3,15 +3,17 @@
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { ReactionChips } from "@/components/reactions";
 
-// Named reacts, from the handoff (a draft list; tune here).
+// Named reacts, from the handoff (a draft list; tune here). Any emoji works too.
 export const REACTS = [
   { kind: "agree", label: "agree" },
   { kind: "crux", label: "crux" },
   { kind: "citation", label: "citation needed" },
   { kind: "trade", label: "would trade on this" },
 ] as const;
-type Kind = (typeof REACTS)[number]["kind"];
+const LABELS = new Map<string, string>(REACTS.map((r) => [r.kind, r.label]));
+export const reactLabel = (kind: string) => LABELS.get(kind);
 
 export type Reaction = {
   commentId: Id<"memoComments"> | null;
@@ -20,6 +22,8 @@ export type Reaction = {
   name: string;
 };
 
+// On a memo: the named reacts as big buttons, then emoji reactions and a button to add one.
+// On a comment (small): chips for whatever people used; its React button opens the picker.
 export function ReactChips({
   memoId,
   commentId,
@@ -27,8 +31,6 @@ export function ReactChips({
   myProfileId,
   canReact,
   small = false,
-  all = false,
-  onPicked,
 }: {
   memoId: Id<"memos">;
   commentId?: Id<"memoComments">;
@@ -36,17 +38,28 @@ export function ReactChips({
   myProfileId?: Id<"profiles">;
   canReact: boolean;
   small?: boolean;
-  all?: boolean;
-  onPicked?: () => void;
 }) {
   const toggle = useMutation(api.memos.toggleReaction);
-  // On comments, show only reacts someone used, unless the picker is open ("all").
-  const shown =
-    small && !all ? REACTS.filter((r) => reactions.some((x) => x.kind === r.kind)) : REACTS;
-  if (shown.length === 0) return null;
+  const react = (kind: string) => void toggle({ memoId, commentId, kind });
+  const items = reactions.map((r) => ({ key: r.kind, profileId: r.profileId, name: r.name }));
+
+  if (small)
+    return (
+      <div className="flex flex-wrap gap-1.5 font-sans">
+        <ReactionChips
+          reactions={items}
+          myProfileId={myProfileId}
+          canReact={canReact}
+          onToggle={react}
+          labelFor={reactLabel}
+          named={REACTS}
+        />
+      </div>
+    );
+
   return (
-    <div className={`flex flex-wrap font-sans ${small ? "gap-1.5" : "gap-2"}`}>
-      {shown.map(({ kind, label }) => {
+    <div className="flex flex-wrap items-center gap-2 font-sans">
+      {REACTS.map(({ kind, label }) => {
         const who = reactions.filter((r) => r.kind === kind);
         const mine = who.some((r) => r.profileId === myProfileId);
         return (
@@ -62,18 +75,9 @@ export function ReactChips({
                   ? undefined
                   : "Accepted attendees can react"
             }
-            onClick={() => {
-              void toggle({ memoId, commentId, kind: kind as Kind });
-              onPicked?.();
-            }}
-            className={`rounded-full ${
-              small
-                ? "border px-2.5 py-0.5 text-xs"
-                : "border-ink border-[1.5px] px-3.5 py-2 text-sm"
-            } ${
-              mine
-                ? "border-ink bg-ink text-white"
-                : `text-ink enabled:hover:border-agent bg-white ${small ? "border-line" : ""}`
+            onClick={() => react(kind)}
+            className={`border-ink rounded-full border-[1.5px] px-3.5 py-2 text-sm ${
+              mine ? "bg-ink text-white" : "text-ink enabled:hover:border-agent bg-white"
             } disabled:cursor-default`}
           >
             {label}
@@ -81,6 +85,13 @@ export function ReactChips({
           </button>
         );
       })}
+      <ReactionChips
+        reactions={items.filter((r) => !LABELS.has(r.key))}
+        myProfileId={myProfileId}
+        canReact={canReact}
+        onToggle={react}
+        size="lg"
+      />
     </div>
   );
 }

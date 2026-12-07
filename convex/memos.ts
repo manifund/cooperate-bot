@@ -5,7 +5,7 @@ import { deleteSyncDoc, ensureSyncDoc } from "./collab";
 import { loadProfiles } from "./lib/profiles";
 import { getViewer, requireParticipant } from "./lib/viewer";
 import { isSitePage } from "../lib/memo-path";
-import { REACT_KINDS, reactKind } from "./schema";
+import { checkMemoReact } from "./lib/reacts";
 
 export const EMPTY_DOC = JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] });
 
@@ -310,11 +310,11 @@ export const toggleReaction = mutation({
   args: {
     memoId: v.id("memos"),
     commentId: v.optional(v.id("memoComments")),
-    kind: reactKind,
+    kind: v.string(), // a named react (REACT_KINDS) or an emoji
   },
-  handler: async (ctx, { memoId, commentId, kind }) => {
+  handler: async (ctx, { memoId, commentId, kind: raw }) => {
     const me = await requireParticipant(ctx);
-    if (!REACT_KINDS.includes(kind)) throw new ConvexError("Unknown react.");
+    const kind = checkMemoReact(raw.trim());
     const existing = await ctx.db
       .query("reactions")
       .withIndex("by_target_profile_emoji", (q) =>

@@ -2,11 +2,17 @@
 
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useState,
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 import { Avatar } from "@/components/avatar";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import { ReactChips, type Reaction } from "./reactions";
+import { EmojiPicker } from "@/components/reactions";
+import { REACTS, ReactChips, type Reaction } from "./reactions";
 
 export type Comment = Doc<"memoComments"> & {
   author: { name: string; image?: string } | null;
@@ -143,7 +149,7 @@ function IconButton({
   children,
 }: {
   label: string;
-  onClick: () => void;
+  onClick: (e: ReactMouseEvent<HTMLButtonElement>) => void;
   always?: boolean;
   children: ReactNode;
 }) {
@@ -154,7 +160,7 @@ function IconButton({
       aria-label={label}
       onClick={(e) => {
         e.stopPropagation();
-        onClick();
+        onClick(e);
       }}
       className={`text-muted hover:bg-surface hover:text-ink rounded-full p-1.5 focus-visible:opacity-100 ${
         always ? "" : "opacity-0 group-hover/thread:opacity-100"
@@ -190,7 +196,8 @@ function CommentBody({
   actions?: ReactNode;
 }) {
   const del = useMutation(api.memos.deleteComment);
-  const [picking, setPicking] = useState(false);
+  const [picker, setPicker] = useState<DOMRect | null>(null);
+  const toggle = useMutation(api.memos.toggleReaction);
   const mine = reactions.filter((r) => r.commentId === c._id);
   const agentName = agentOf(c);
   return (
@@ -209,7 +216,11 @@ function CommentBody({
         </div>
         <div className="-mr-1.5 flex shrink-0 items-center">
           {canReact && (
-            <IconButton label="React" onClick={() => setPicking(!picking)} always={picking}>
+            <IconButton
+              label="React"
+              onClick={(e) => setPicker(e.currentTarget.getBoundingClientRect())}
+              always={!!picker}
+            >
               <circle cx="10" cy="10" r="7" />
               <path d="M7.2 11.8a3.4 3.4 0 0 0 5.6 0M7.5 8h.01M12.5 8h.01" />
             </IconButton>
@@ -228,7 +239,7 @@ function CommentBody({
         </div>
       </div>
       <p className="mt-1.5 break-words whitespace-pre-wrap">{c.body}</p>
-      {(mine.length > 0 || picking) && (
+      {mine.length > 0 && (
         <div className="mt-2" onClick={(e) => e.stopPropagation()}>
           <ReactChips
             memoId={c.memoId}
@@ -237,10 +248,16 @@ function CommentBody({
             myProfileId={myProfileId}
             canReact={canReact}
             small
-            all={picking}
-            onPicked={() => setPicking(false)}
           />
         </div>
+      )}
+      {picker && (
+        <EmojiPicker
+          anchor={picker}
+          named={REACTS}
+          onPick={(kind) => void toggle({ memoId: c.memoId, commentId: c._id, kind })}
+          onClose={() => setPicker(null)}
+        />
       )}
     </div>
   );

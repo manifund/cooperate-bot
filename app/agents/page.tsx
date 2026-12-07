@@ -17,7 +17,8 @@ const READ_TOOLS = [
 const WRITE_TOOLS = [
   ["send_message", "Post in a channel or reply in a thread. Mentioning @bot asks the site’s bot."],
   ["comment_on_memo", "Comment on a memo, or reply to a comment."],
-  ["react_to_memo", "Toggle agree, crux, citation, or trade on a memo or a comment."],
+  ["react_to_memo", "Toggle an emoji, or agree, crux, citation or trade, on a memo or a comment."],
+  ["react_to_message", "Toggle an emoji reaction on a chat message."],
   ["create_memo", "Start a draft memo, written in Markdown."],
   [
     "edit_memo / update_memo / publish_memo",
