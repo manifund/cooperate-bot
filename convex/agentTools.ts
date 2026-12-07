@@ -10,13 +10,13 @@ import { isSitePage, memoPath } from "../lib/memo-path";
 import { fromMarkdown, hasSchedule, plainText, SCHEDULE_MARKER, toMarkdown } from "../lib/markdown";
 import { scheduleMarkdown } from "../lib/schedule";
 import { actorValidator, type Actor } from "./agents";
-import { sendMessage } from "./chat";
+import { messageReactions, sendMessage, toggleMessageReaction } from "./chat";
 import { BOT_NAME } from "./lib/improve";
 import { imageUrls } from "./lib/bot";
 import { loadProfiles } from "./lib/profiles";
 import { ensureSyncDoc, replaceMemoBody, replaceMemoText } from "./collab";
 import { EMPTY_DOC, addComment, findMemo, uniqueSlug } from "./memos";
-import { REACT_KINDS, reactKind } from "./schema";
+import { checkMemoReact } from "./lib/reacts";
 
 const SITE = process.env.SITE_URL ?? "https://cooperate.bot";
 
@@ -61,10 +61,14 @@ async function memoOrThrow(ctx: QueryCtx, slug: string, actor: Actor | null) {
 }
 
 async function messageLines(ctx: QueryCtx, rows: Doc<"messages">[]) {
-  const people = await loadProfiles(
+  const reactions = await messageReactions(
     ctx,
-    rows.map((m) => m.authorId),
+    rows.map((m) => m._id),
   );
+  const people = await loadProfiles(ctx, [
+    ...rows.map((m) => m.authorId),
+    ...[...reactions.values()].flat().map((r) => r.profileId),
+  ]);
   return await Promise.all(
     rows.map(async (m) => {
       let body = m.body;
@@ -77,7 +81,16 @@ async function messageLines(ctx: QueryCtx, rows: Doc<"messages">[]) {
       const urls = await imageUrls(ctx, m);
       const images = urls.map((u) => ` [image: ${u}]`).join("");
       const replies = m.replyCount ? ` (${m.replyCount} replies)` : "";
-      return `- [${m._id}] ${when(m._creationTime)} ${byline(people.get(m.authorId), m.agentName)}: ${body}${images}${replies}`;
+      const byEmoji = new Map<string, string[]>();
+      for (const r of reactions.get(m._id) ?? [])
+        byEmoji.set(r.emoji, [
+          ...(byEmoji.get(r.emoji) ?? []),
+          people.get(r.profileId)?.name ?? "?",
+        ]);
+      const reacts = byEmoji.size
+        ? ` [${[...byEmoji].map(([e, names]) => `${e} ${names.join(", ")}`).join("; ")}]`
+        : "";
+      return `- [${m._id}] ${when(m._creationTime)} ${byline(people.get(m.authorId), m.agentName)}: ${body}${images}${replies}${reacts}`;
     }),
   );
 }
@@ -360,6 +373,17 @@ export const sendChat = internalMutation({
   },
 });
 
+export const reactToMessage = internalMutation({
+  args: { actor: nullableActor, messageId: v.string(), emoji: v.string() },
+  handler: async (ctx, { actor, messageId, emoji }) => {
+    const me = await writer(ctx, actor);
+    const id = ctx.db.normalizeId("messages", messageId);
+    if (!id) throw new ConvexError(`No message "${messageId}".`);
+    const r = await toggleMessageReaction(ctx, me._id, id, emoji);
+    return r.added ? `Reacted ${r.emoji}.` : `Removed your ${r.emoji}.`;
+  },
+});
+
 export const commentOnMemo = internalMutation({
   args: {
     actor: nullableActor,
@@ -386,12 +410,12 @@ export const reactToMemo = internalMutation({
   args: {
     actor: nullableActor,
     slug: v.string(),
-    kind: reactKind,
+    kind: v.string(),
     commentId: v.optional(v.string()),
   },
-  handler: async (ctx, { actor, slug, kind, commentId }) => {
+  handler: async (ctx, { actor, slug, kind: raw, commentId }) => {
     const me = await writer(ctx, actor);
-    if (!REACT_KINDS.includes(kind)) throw new ConvexError("Unknown react.");
+    const kind = checkMemoReact(raw.trim());
     const memo = await memoOrThrow(ctx, slug, actor);
     const cid = commentId ? ctx.db.normalizeId("memoComments", commentId) : null;
     if (commentId && !cid) throw new ConvexError(`No comment "${commentId}".`);

@@ -29,6 +29,7 @@ import {
 } from "@/components/chat-editor";
 import { ChatText, mentionPattern, mentions } from "@/components/chat-text";
 import { Logo } from "@/components/logo";
+import { EmojiPicker, ReactionChips, SmileyPlus } from "@/components/reactions";
 import { api } from "@/convex/_generated/api";
 import { imageFiles, uploadError, useUploadImage, type Uploaded } from "@/lib/upload-image";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
@@ -48,6 +49,7 @@ type Mentions = {
   pattern: RegExp | null;
   myId?: Id<"profiles">;
   myName?: string;
+  canReact?: boolean;
 };
 export const MentionsContext = createContext<Mentions>({
   people: [],
@@ -69,7 +71,7 @@ function useThreadClick(id: string) {
 
 export function useMentionData(
   channels?: Doc<"channels">[],
-  me?: { profile?: Doc<"profiles"> | null },
+  me?: { profile?: Doc<"profiles"> | null; canParticipate?: boolean } | null,
 ) {
   const attendees = useQuery(api.profiles.attendees);
   return useMemo<Mentions>(() => {
@@ -98,8 +100,9 @@ export function useMentionData(
       ),
       myId: me?.profile?._id,
       myName: me?.profile?.name,
+      canReact: !!me?.canParticipate,
     };
-  }, [attendees, channels, me?.profile?._id, me?.profile?.name]);
+  }, [attendees, channels, me?.profile?._id, me?.profile?.name, me?.canParticipate]);
 }
 
 // The chat fills the screen under the top bar: channels on the left, the channel in the middle,
@@ -317,8 +320,11 @@ export function MessageRow({
   // Sent by the author's agent over MCP: "Austin's Claude", in blue.
   const agent = bot || !!m.agentName;
   const name = `${m.author?.name ?? "Someone"}${m.agentName ? `’s ${m.agentName}` : ""}`;
-  const { pattern, myId, myName } = useContext(MentionsContext);
+  const { pattern, myId, myName, canReact } = useContext(MentionsContext);
   const remove = useMutation(api.chat.remove);
+  const toggleReaction = useMutation(api.chat.toggleReaction);
+  const react = (emoji: string) => void toggleReaction({ messageId: m._id, emoji });
+  const [picker, setPicker] = useState<DOMRect | null>(null);
   const mine = !!myId && m.authorId === myId && !m.improvementId && !m.replyCount;
   const forMe = !mine && !!myName && !m.improvementId && mentions(m.body, myName);
   const canThread = !!threadHref && !!canReply && !m.replyCount;
@@ -349,11 +355,20 @@ export function MessageRow({
               {name}
             </span>
             <time className="text-muted text-xs">{clock(m._creationTime)}</time>
+            {canReact && (
+              <button
+                type="button"
+                onClick={(e) => setPicker(e.currentTarget.getBoundingClientRect())}
+                className="text-muted ml-auto hidden text-xs pointer-coarse:inline"
+              >
+                React
+              </button>
+            )}
             {canThread && threadHref && (
               <Link
                 href={threadHref(m._id)}
                 onClick={onThreadClick}
-                className="text-muted ml-auto hidden text-xs no-underline pointer-coarse:inline"
+                className={`text-muted hidden text-xs no-underline pointer-coarse:inline ${canReact ? "" : "ml-auto"}`}
               >
                 Reply
               </Link>
@@ -364,7 +379,7 @@ export function MessageRow({
                 onClick={() => {
                   if (window.confirm("Delete this message?")) void remove({ id: m._id });
                 }}
-                className={`text-muted hidden text-xs pointer-coarse:inline ${canThread ? "" : "ml-auto"}`}
+                className={`text-muted hidden text-xs pointer-coarse:inline ${canThread || canReact ? "" : "ml-auto"}`}
               >
                 Delete
               </button>
@@ -383,6 +398,16 @@ export function MessageRow({
           )
         )}
         {m.imageUrls.length > 0 && <MessageImages urls={m.imageUrls} />}
+        {m.reactions.length > 0 && (
+          <div className="mt-1 mb-0.5 flex flex-wrap gap-1">
+            <ReactionChips
+              reactions={m.reactions.map((r) => ({ ...r, key: r.emoji }))}
+              myProfileId={myId}
+              canReact={!!canReact}
+              onToggle={react}
+            />
+          </div>
+        )}
         {threadHref && !!m.replyCount && (
           <Link
             href={threadHref(m._id)}
@@ -394,14 +419,27 @@ export function MessageRow({
           </Link>
         )}
       </div>
-      {(canThread || mine) && (
-        <div className="border-line absolute top-1 right-2 flex overflow-hidden rounded-lg border bg-white text-xs opacity-0 shadow-sm group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:hidden">
+      {(canThread || mine || canReact) && (
+        <div
+          className={`border-line absolute top-1 right-2 flex overflow-hidden rounded-lg border bg-white text-xs shadow-sm group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:hidden ${picker ? "opacity-100" : "opacity-0"}`}
+        >
+          {canReact && (
+            <button
+              type="button"
+              title="Add a reaction"
+              aria-label="Add a reaction"
+              onClick={(e) => setPicker(e.currentTarget.getBoundingClientRect())}
+              className="text-muted hover:text-agent-text flex items-center px-2 py-1"
+            >
+              <SmileyPlus size={15} />
+            </button>
+          )}
           {canThread && threadHref && (
             <Link
               href={threadHref(m._id)}
               onClick={onThreadClick}
               aria-label={`Reply to ${name} in a thread`}
-              className="text-muted hover:text-agent-text flex items-center gap-1.5 px-2 py-1 no-underline"
+              className="text-muted hover:text-agent-text border-line flex items-center gap-1.5 px-2 py-1 no-underline not-first:border-l"
             >
               <ThreadIcon />
               Reply
@@ -420,6 +458,7 @@ export function MessageRow({
           )}
         </div>
       )}
+      {picker && <EmojiPicker anchor={picker} onPick={react} onClose={() => setPicker(null)} />}
     </div>
   );
 }

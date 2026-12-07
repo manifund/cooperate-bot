@@ -6,6 +6,7 @@ import { AUTO_REPLY_CHANNELS, BOT_NAME, mentionsBot } from "./lib/improve";
 import { loadProfiles } from "./lib/profiles";
 import { getViewer, requireParticipant } from "./lib/viewer";
 import { requireOwnUploads } from "./files";
+import { checkEmoji } from "./lib/reacts";
 import { internal } from "./_generated/api";
 import { startFromMessage } from "./improvements";
 
@@ -19,12 +20,29 @@ export const channels = query({
   },
 });
 
-// Authors for a list of messages. The bot shows as "bot".
-async function withAuthors(ctx: QueryCtx, rows: Doc<"messages">[]) {
-  const people = await loadProfiles(
-    ctx,
-    rows.map((m) => m.authorId),
+// Every message's emoji reactions, keyed by message id.
+export async function messageReactions(ctx: QueryCtx, ids: Id<"messages">[]) {
+  const lists = await Promise.all(
+    ids.map((id) =>
+      ctx.db
+        .query("messageReactions")
+        .withIndex("by_message", (q) => q.eq("messageId", id))
+        .collect(),
+    ),
   );
+  return new Map(ids.map((id, i) => [id, lists[i]]));
+}
+
+// Authors (and reactions) for a list of messages. The bot shows as "bot".
+async function withAuthors(ctx: QueryCtx, rows: Doc<"messages">[]) {
+  const reactions = await messageReactions(
+    ctx,
+    rows.map((m) => m._id),
+  );
+  const people = await loadProfiles(ctx, [
+    ...rows.map((m) => m.authorId),
+    ...[...reactions.values()].flat().map((r) => r.profileId),
+  ]);
   return await Promise.all(
     rows.map(async (m) => {
       const author = people.get(m.authorId) ?? null;
@@ -37,6 +55,14 @@ async function withAuthors(ctx: QueryCtx, rows: Doc<"messages">[]) {
         ...m,
         author: author?.bot ? { ...author, name: BOT_NAME } : author,
         imageUrls,
+        reactions: (reactions.get(m._id) ?? []).map((r) => {
+          const who = people.get(r.profileId);
+          return {
+            emoji: r.emoji,
+            profileId: r.profileId,
+            name: who?.bot ? BOT_NAME : (who?.name ?? "Someone"),
+          };
+        }),
       };
     }),
   );
@@ -158,6 +184,7 @@ export const remove = mutation({
     const m = await ctx.db.get(id);
     if (!m || m.authorId !== me._id) return;
     await ctx.db.delete(id);
+    for (const r of (await messageReactions(ctx, [id])).get(id) ?? []) await ctx.db.delete(r._id);
     for (const storageId of m.images ?? []) {
       await ctx.storage.delete(storageId);
       const row = await ctx.db
@@ -173,5 +200,43 @@ export const remove = mutation({
           replyCount: Math.max(0, (parent.replyCount ?? 1) - 1),
         });
     }
+  },
+});
+
+// Add or take back one emoji reaction. Also used by agents over MCP (convex/agentTools.ts).
+export async function toggleMessageReaction(
+  ctx: MutationCtx,
+  profileId: Id<"profiles">,
+  messageId: Id<"messages">,
+  raw: string,
+) {
+  const emoji = checkEmoji(raw);
+  if (!(await ctx.db.get(messageId))) throw new ConvexError("Message not found.");
+  const existing = await ctx.db
+    .query("messageReactions")
+    .withIndex("by_message_profile_emoji", (q) =>
+      q.eq("messageId", messageId).eq("profileId", profileId).eq("emoji", emoji),
+    )
+    .unique();
+  if (existing) {
+    await ctx.db.delete(existing._id);
+    return { emoji, added: false };
+  }
+  const count = (
+    await ctx.db
+      .query("messageReactions")
+      .withIndex("by_message", (q) => q.eq("messageId", messageId))
+      .collect()
+  ).length;
+  if (count >= 200) throw new ConvexError("That message has enough reactions.");
+  await ctx.db.insert("messageReactions", { messageId, profileId, emoji });
+  return { emoji, added: true };
+}
+
+export const toggleReaction = mutation({
+  args: { messageId: v.id("messages"), emoji: v.string() },
+  handler: async (ctx, { messageId, emoji }) => {
+    const me = await requireParticipant(ctx);
+    await toggleMessageReaction(ctx, me._id, messageId, emoji);
   },
 });

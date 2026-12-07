@@ -139,6 +139,24 @@ export const TOOLS: Tool[] = [
       }),
   },
   {
+    name: "react_to_message",
+    description: "Toggle an emoji reaction on a chat message (a second call takes it back).",
+    inputSchema: obj(
+      {
+        message_id: str("The message id, from read_channel or read_thread."),
+        emoji: str('One emoji, e.g. "👍".'),
+      },
+      ["message_id", "emoji"],
+    ),
+    access: "write",
+    run: (ctx, actor, a) =>
+      ctx.runMutation(internal.agentTools.reactToMessage, {
+        actor,
+        messageId: need(a, "message_id"),
+        emoji: need(a, "emoji"),
+      }),
+  },
+  {
     name: "comment_on_memo",
     description: "Comment on a memo, or reply to one of its comments.",
     inputSchema: obj(
@@ -160,11 +178,11 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "react_to_memo",
-    description: `Toggle a named react on a memo or one of its comments: ${REACT_KINDS.join(", ")}.`,
+    description: `Toggle a react on a memo or one of its comments: any single emoji, or a named react (${REACT_KINDS.join(", ")}).`,
     inputSchema: obj(
       {
         slug: str("The memo's slug."),
-        kind: { type: "string", enum: [...REACT_KINDS] },
+        kind: str(`An emoji like "👍", or one of: ${REACT_KINDS.join(", ")}.`),
         comment_id: str("React to this comment instead of the memo."),
       },
       ["slug", "kind"],
@@ -174,7 +192,7 @@ export const TOOLS: Tool[] = [
       ctx.runMutation(internal.agentTools.reactToMemo, {
         actor,
         slug: need(a, "slug"),
-        kind: need(a, "kind") as (typeof REACT_KINDS)[number],
+        kind: need(a, "kind"),
         commentId: s(a.comment_id) || undefined,
       }),
   },

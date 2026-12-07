@@ -18,7 +18,7 @@ export const aiAlong = v.union(
   v.literal("other"),
 );
 
-// Named reacts, used on memos and comments.
+// Named reacts, offered on memos and comments alongside any emoji (convex/lib/reacts.ts).
 export const REACT_KINDS = ["agree", "crux", "citation", "trade"] as const;
 export const reactKind = v.union(
   v.literal("agree"),
@@ -127,10 +127,19 @@ export default defineSchema({
     memoId: v.id("memos"),
     commentId: v.optional(v.id("memoComments")),
     profileId: v.id("profiles"),
-    emoji: v.string(), // a react kind (REACT_KINDS); the column name predates named reacts
+    emoji: v.string(), // an emoji, or a named react kind (REACT_KINDS)
   })
     .index("by_memo", ["memoId"])
     .index("by_target_profile_emoji", ["memoId", "commentId", "profileId", "emoji"]),
+
+  // Emoji reactions on chat messages, Slack-style.
+  messageReactions: defineTable({
+    messageId: v.id("messages"),
+    profileId: v.id("profiles"),
+    emoji: v.string(),
+  })
+    .index("by_message", ["messageId"])
+    .index("by_message_profile_emoji", ["messageId", "profileId", "emoji"]),
 
   // Images people have uploaded (pasted, dropped or picked) into memos and chat. Files live
   // in Convex file storage; this records who put each one there. See convex/files.ts.
