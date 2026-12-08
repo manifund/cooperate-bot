@@ -741,6 +741,22 @@ function Record({
                 set={(v) => save({ repingedAt: v })}
               />
             </div>
+            <label className="mt-3 flex items-center gap-2 text-sm">
+              <span className="text-muted">Told us</span>
+              <select
+                value={r.toldUs ?? ""}
+                onChange={(e) =>
+                  save({ attending: (e.target.value || null) as Patch["attending"] })
+                }
+                className="border-line rounded-lg border bg-white px-2 py-1"
+              >
+                <option value="">nothing yet</option>
+                <option value="yes">yes</option>
+                <option value="maybe">maybe</option>
+                <option value="no">no</option>
+              </select>
+              <span className="text-muted text-xs">for answers by email or DM</span>
+            </label>
           </section>
         ) : (
           <section className="bg-surface-2 rounded-xl p-3 text-sm">

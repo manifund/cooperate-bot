@@ -1,4 +1,5 @@
 import { ConvexError, v, type Infer } from "convex/values";
+import { attending } from "./schema";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { getViewer, inviteByEmail, profileByEmail, requireAdmin } from "./lib/viewer";
@@ -18,7 +19,8 @@ export const lookup = query({
 
 // Has this invite been answered? People who RSVP'd yes or maybe show under "Coming" instead;
 // people who said no drop off the page.
-function answered(p: Doc<"profiles"> | null) {
+function answered(i: Doc<"invites">, p: Doc<"profiles"> | null) {
+  if (i.attending) return true;
   if (!p) return false;
   if (p.attending) return true;
   return !p.invited && p.status === "accepted"; // accepted before invites existed
@@ -34,7 +36,7 @@ export const publicList = query({
     for (const i of rows) {
       if (!i.public || seen.has(i.name)) continue;
       seen.add(i.name);
-      if (answered(await profileByEmail(ctx, i.email))) continue;
+      if (answered(i, await profileByEmail(ctx, i.email))) continue;
       out.push({ _id: i._id, name: i.name, relevance: i.relevance });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -50,7 +52,7 @@ export const allForAdmin = query({
     return await Promise.all(
       rows.map(async (i) => {
         const p = await profileByEmail(ctx, i.email);
-        return { ...i, attending: p?.attending, signedUp: !!p };
+        return { ...i, attending: p?.attending ?? i.attending, signedUp: !!p };
       }),
     );
   },
@@ -152,9 +154,11 @@ export const crm = query({
       public: i?.public ?? false,
       invitedAt: i?.invitedAt,
       repingedAt: i?.repingedAt,
-      attending: p
-        ? (p.attending ?? (!p.invited && p.status === "accepted" ? "yes" : undefined))
-        : undefined,
+      toldUs: i?.attending,
+      attending:
+        p?.attending ??
+        i?.attending ??
+        (p && !p.invited && p.status === "accepted" ? ("yes" as const) : undefined),
       status: p?.status,
       rsvpNote: p?.note,
       memoIdea: p?.memoIdea,
@@ -186,6 +190,7 @@ export const updateCrm = mutation({
       public: v.optional(v.boolean()),
       invitedAt: v.optional(v.union(v.number(), v.null())),
       repingedAt: v.optional(v.union(v.number(), v.null())),
+      attending: v.optional(v.union(attending, v.null())),
     }),
   },
   handler: async (ctx, { ids, patch }) => {
@@ -196,6 +201,8 @@ export const updateCrm = mutation({
       if (k === "name") {
         if (!(val as string).trim()) throw new ConvexError("Add a name.");
         out.name = (val as string).trim();
+      } else if (k === "attending") {
+        out.attending = (val as Doc<"invites">["attending"] | null) ?? undefined;
       } else if (typeof val === "string") {
         (out as Record<string, unknown>)[k] = val.trim() || undefined;
       } else {
@@ -227,6 +234,21 @@ export const markEmailed = internalMutation({
         await ctx.db.patch(i._id, { notes: i.notes ? `${i.notes}\n${note}` : note });
       } else if (!i.invitedAt) await ctx.db.patch(i._id, { invitedAt: when });
       else if (when - i.invitedAt > 60 * 60 * 1000) await ctx.db.patch(i._id, { repingedAt: when });
+    }
+    return missing;
+  },
+});
+
+// Record answers people gave by email or DM:
+// `bunx convex run invites:setAnswer '{"emails":[…],"attending":"no"}'`. Returns emails not on the list.
+export const setAnswer = internalMutation({
+  args: { emails: v.array(v.string()), attending: v.union(attending, v.null()) },
+  handler: async (ctx, { emails, attending: answer }) => {
+    const missing: string[] = [];
+    for (const e of emails) {
+      const i = await inviteByEmail(ctx, e);
+      if (!i) missing.push(e);
+      else await ctx.db.patch(i._id, { attending: answer ?? undefined });
     }
     return missing;
   },
