@@ -15,7 +15,15 @@ import { BOT_NAME } from "./lib/improve";
 import { imageUrls } from "./lib/bot";
 import { loadProfiles } from "./lib/profiles";
 import { ensureSyncDoc, replaceMemoBody, replaceMemoText } from "./collab";
-import { EMPTY_DOC, addComment, findMemo, uniqueSlug } from "./memos";
+import {
+  EMPTY_DOC,
+  addComment,
+  authorIdsOf,
+  findMemo,
+  isAuthor,
+  setMemoAuthors,
+  uniqueSlug,
+} from "./memos";
 import { checkMemoReact } from "./lib/reacts";
 
 const SITE = process.env.SITE_URL ?? "https://cooperate.bot";
@@ -49,9 +57,19 @@ async function channelBySlug(ctx: QueryCtx, slug: string) {
   return found;
 }
 
-// Drafts are visible only to their author.
+// Drafts are visible only to their authors.
 function canSee(m: Doc<"memos">, actor: Actor | null) {
-  return m.status !== "draft" || m.authorId === actor?.profileId;
+  return m.status !== "draft" || isAuthor(m, actor?.profileId);
+}
+
+// "Austin and Mark", from a memo's author list.
+function authorsLine(
+  m: Doc<"memos">,
+  people: Map<Id<"profiles">, { name: string; bot?: boolean }>,
+) {
+  if (m.sourceAuthor) return m.sourceAuthor;
+  const names = authorIdsOf(m).map((id) => byline(people.get(id)));
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
 }
 
 async function memoOrThrow(ctx: QueryCtx, slug: string, actor: Actor | null) {
@@ -149,15 +167,12 @@ export const listMemos = internalQuery({
   args: { actor: nullableActor },
   handler: async (ctx, { actor }) => {
     const memos = (await ctx.db.query("memos").collect()).filter((m) => canSee(m, actor));
-    const people = await loadProfiles(
-      ctx,
-      memos.map((m) => m.authorId),
-    );
+    const people = await loadProfiles(ctx, memos.flatMap(authorIdsOf));
     memos.sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || b.updatedAt - a.updatedAt);
     return memos
       .map(
         (m) =>
-          `- ${m.title} (slug: ${m.slug ?? m._id}${m.status === "draft" ? ", your draft" : ""}) by ${m.sourceAuthor ?? byline(people.get(m.authorId))}, updated ${when(m.updatedAt)}: ${m.text.slice(0, 200).replace(/\s+/g, " ")}`,
+          `- ${m.title} (slug: ${m.slug ?? m._id}${m.status === "draft" ? ", draft" : ""}) by ${authorsLine(m, people)}, updated ${when(m.updatedAt)}: ${m.text.slice(0, 200).replace(/\s+/g, " ")}`,
       )
       .join("\n");
   },
@@ -178,7 +193,7 @@ export const readMemo = internalQuery({
         .collect(),
     ]);
     const people = await loadProfiles(ctx, [
-      memo.authorId,
+      ...authorIdsOf(memo),
       ...comments.map((c) => c.authorId),
       ...reactions.map((r) => r.profileId),
     ]);
@@ -202,7 +217,7 @@ export const readMemo = internalQuery({
     const memoReacts = reactLine(undefined);
     return [
       `# ${memo.title}`,
-      `${memoUrl(memo)} · slug: ${memo.slug ?? memo._id} · by ${memo.sourceAuthor ?? byline(people.get(memo.authorId))}${memo.status === "draft" ? " · draft (only you can see it)" : ""} · updated ${when(memo.updatedAt)}`,
+      `${memoUrl(memo)} · slug: ${memo.slug ?? memo._id} · by ${authorsLine(memo, people)}${memo.status === "draft" ? " · draft (only its authors can see it)" : ""} · updated ${when(memo.updatedAt)}`,
       memo.sourceUrl ? `Summary of ${memo.sourceUrl}` : "",
       "",
       toMarkdown(JSON.parse(memo.body)),
@@ -478,7 +493,7 @@ export const createMemo = internalMutation({
 // Agents replace a memo's whole text, so they may only edit their person's own memos.
 async function ownMemo(ctx: QueryCtx, actor: Actor, slug: string) {
   const memo = await memoOrThrow(ctx, slug, actor);
-  if (memo.authorId !== actor.profileId && !actor.isAdmin)
+  if (!isAuthor(memo, actor.profileId) && !actor.isAdmin)
     throw new ConvexError("Agents can only edit memos their person wrote.");
   return memo;
 }
@@ -534,5 +549,41 @@ export const publishMemo = internalMutation({
       number: memo.number ?? Math.max(0, ...numbers) + 1,
     });
     return `Published "${memo.title}": ${memoUrl(memo)}`;
+  },
+});
+
+// Who's credited on a memo, by name. The bot can hand over memos it holds (stubs, and ones it
+// drafted for someone) when asked; people's agents act with their person's rights.
+export const setMemoAuthorsTool = internalMutation({
+  args: { actor: nullableActor, slug: v.string(), authors: v.array(v.string()) },
+  handler: async (ctx, { actor, slug, authors }) => {
+    await writer(ctx, actor);
+    const memo = await memoOrThrow(ctx, slug, actor);
+    const people = (
+      await ctx.db
+        .query("profiles")
+        .withIndex("by_status", (q) => q.eq("status", "accepted"))
+        .collect()
+    ).filter((p) => !p.bot);
+    const ids = authors.map((raw) => {
+      const name = raw.trim().replace(/^@/, "").toLowerCase();
+      const exact = people.filter((p) => p.name.toLowerCase() === name);
+      const loose = exact.length
+        ? exact
+        : people.filter(
+            (p) =>
+              p.name.toLowerCase().split(/\s+/).includes(name) ||
+              p.name.toLowerCase().startsWith(name),
+          );
+      if (loose.length === 1) return loose[0]._id;
+      throw new ConvexError(
+        loose.length
+          ? `"${raw}" could be ${loose.map((p) => p.name).join(" or ")}. Use the full name.`
+          : `No accepted attendee named "${raw}". See list_people.`,
+      );
+    });
+    const next = await setMemoAuthors(ctx, memo, actor!, ids);
+    const names = next.map((id) => people.find((p) => p._id === id)?.name ?? "?");
+    return `"${memo.title}" is now by ${names.join(", ")}: ${memoUrl(memo)}`;
   },
 });

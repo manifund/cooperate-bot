@@ -15,6 +15,7 @@ import {
   WordsIcon,
 } from "@/components/icons";
 import { memoHref, memoLabel } from "@/components/memo/memo-sidebar";
+import { authorsOf } from "@/components/memo/authors";
 import { api } from "@/convex/_generated/api";
 
 type Memo = FunctionReturnType<typeof api.memos.list>[number];
@@ -32,7 +33,7 @@ const kindOf = (m: Memo) =>
       ? "page"
       : m.number === undefined && m.sourceUrl
         ? "mirror"
-        : m.author && !m.author.bot
+        : authorsOf(m).length
           ? "memo"
           : "stub";
 
@@ -137,11 +138,16 @@ function Row({ m }: { m: Memo }) {
 
 function Byline({ m, kind }: { m: Memo; kind: ReturnType<typeof kindOf> }) {
   if (m.sourceAuthor) return <span>Summary of {m.sourceAuthor}’s post</span>;
-  if (kind === "memo" && m.author)
+  if (kind === "memo")
     return (
-      <span className="text-ink flex items-center gap-1.5">
-        <Avatar name={m.author.name} image={m.author.image} size={16} />
-        {m.author.name}
+      <span className="text-ink flex flex-wrap items-center gap-1.5">
+        {authorsOf(m).map((a, i) => (
+          <span key={a._id} className="flex items-center gap-1.5">
+            <Avatar name={a.name} image={a.image} size={16} />
+            {a.name}
+            {i < authorsOf(m).length - 1 ? "," : ""}
+          </span>
+        ))}
       </span>
     );
   if (kind === "home") return <span>The homepage</span>;

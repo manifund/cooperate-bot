@@ -49,6 +49,7 @@ The site is an MCP server at `https://cooperate.bot/mcp` (next.config.ts rewrite
 Memo bodies are edited live with `@convex-dev/prosemirror-sync` (`convex/collab.ts`): clients send ProseMirror steps, and simultaneous edits merge. The sync doc (id = memo `_id`) is the source of truth. `memos.body` / `text` are copies of its latest snapshot, for previews, `/md`, llms.txt and @bot.
 
 - Never patch `memos.body` directly. Server-side edits go through `replaceMemoText` / `replaceMemoBody` (`memoSync.transform`), and new memos need `ensureSyncDoc`.
+- Memos credit a list of authors (`memos.authorIds`, unset = `[authorId]`; `authorId` stays the first). Authors publish, delete and see drafts. Organizers assign anyone from the byline; authors add co-authors or leave; anyone accepted can claim a memo only the bot holds. Agents and @bot use `set_memo_authors` (same rules, so @bot can hand over memos it holds). Rules live in `convex/memos.ts#setMemoAuthors`.
 - Inline comment anchors are `comment` marks in the doc. Markdown (`lib/markdown.ts`) drops them, so prefer the `edit_memo` tool (find/replace) over `update_memo` (whole rewrite).
 
 ## Invites and RSVPs
