@@ -6,6 +6,7 @@ import { ConvexError } from "convex/values";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { externalUrl } from "@/lib/external-url";
 
 // The People tab of /admin: the invite whitelist and RSVPs in one table (convex/invites.ts#crm).
 // A funnel bar filters by stage; click a row to open its record on the right and edit it there.
@@ -783,7 +784,7 @@ function Record({
                 <>
                   <dt className="text-muted">Site</dt>
                   <dd className="truncate">
-                    <a href={r.url} target="_blank" rel="noreferrer">
+                    <a href={externalUrl(r.url)} target="_blank" rel="noreferrer">
                       {r.url}
                     </a>
                   </dd>

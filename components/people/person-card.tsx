@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { api } from "@/convex/_generated/api";
 import type { PublicProfile } from "@/convex/lib/profiles";
+import { externalUrl } from "@/lib/external-url";
 
 // One person on /people. Your own card has an Edit button that edits it in place.
 export function PersonCard({
@@ -53,7 +54,7 @@ export function PersonCard({
           {p.bio && <p className="text-ink/80 mt-2 text-xs leading-[1.55]">{p.bio}</p>}
           {p.url && (
             <a
-              href={p.url}
+              href={externalUrl(p.url)}
               className="text-agent-text mt-2 block truncate text-sm underline"
               rel="noopener noreferrer"
             >
