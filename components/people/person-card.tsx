@@ -3,7 +3,7 @@
 import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState } from "react";
-import { Avatar } from "@/components/avatar";
+import { Avatar, colorFor } from "@/components/avatar";
 import { api } from "@/convex/_generated/api";
 import type { PublicProfile } from "@/convex/lib/profiles";
 import { externalUrl } from "@/lib/external-url";
@@ -19,52 +19,65 @@ export function PersonCard({
   maybe?: boolean; // RSVP'd maybe
 }) {
   const [editing, setEditing] = useState(false);
+  const host = p.url?.replace(/^https?:\/\//, "").replace(/\/$/, "");
   return (
     <li
       id={p._id}
-      className={`target:border-agent flex gap-3.5 rounded-2xl border-[1.5px] bg-white p-4 ${
-        mine ? "border-ink sm:col-span-2" : "border-line"
+      className={`target:border-agent mb-4 break-inside-avoid rounded-2xl border-[1.5px] bg-white p-5 ${
+        mine ? "border-ink" : "border-line"
       }`}
     >
-      <Avatar name={p.name} image={p.image} size={40} />
       {editing ? (
         <EditForm p={p} done={() => setEditing(false)} />
       ) : (
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[15px] leading-5 font-semibold">
-              {p.name}
-              {mine && <span className="text-muted ml-2 text-sm font-normal">(you)</span>}
-              {maybe && (
-                <span className="bg-surface text-muted ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-medium">
-                  maybe
-                </span>
+        <>
+          <div className="flex items-center gap-3.5">
+            <Avatar name={p.name} image={p.image} size={48} />
+            <div className="min-w-0 flex-1">
+              <p className="text-base leading-5 font-semibold tracking-[-0.01em]">
+                {p.name}
+                {mine && <span className="text-muted ml-1.5 text-sm font-normal">(you)</span>}
+                {maybe && (
+                  <span className="bg-surface text-muted ml-2 rounded-full px-2 py-0.5 align-[1px] text-xs font-medium">
+                    maybe
+                  </span>
+                )}
+              </p>
+              {p.affiliation && (
+                <p className="text-muted mt-1 text-sm leading-[1.35]">{p.affiliation}</p>
               )}
-            </p>
+            </div>
             {mine && (
               <button
                 onClick={() => setEditing(true)}
-                className="border-ink hover:bg-ink shrink-0 rounded-lg border-[1.5px] px-2.5 py-0.5 text-sm font-medium hover:text-white"
+                className="border-ink hover:bg-ink shrink-0 self-start rounded-lg border-[1.5px] px-2.5 py-0.5 text-sm font-medium hover:text-white"
               >
                 Edit
               </button>
             )}
           </div>
-          {p.affiliation && <p className="text-muted mt-0.5 text-sm leading-5">{p.affiliation}</p>}
-          {p.bio && <p className="text-ink/80 mt-2 text-xs leading-[1.55]">{p.bio}</p>}
-          {p.url && (
+          {p.bio && (
+            // Their own words, set in the memo serif and ruled in their color.
+            <p
+              className="text-ink/85 mt-4 border-l-[3px] pl-3.5 font-serif text-[15px] leading-[1.6] [overflow-wrap:anywhere]"
+              style={{ borderColor: colorFor(p.name) }}
+            >
+              {p.bio}
+            </p>
+          )}
+          {host && (
             <a
-              href={externalUrl(p.url)}
-              className="text-agent-text mt-2 block truncate text-sm underline"
+              href={externalUrl(p.url!)}
+              className="text-agent-text mt-3.5 block truncate text-sm underline decoration-1"
               rel="noopener noreferrer"
             >
-              {p.url.replace(/^https?:\/\//, "")}
+              {host}
             </a>
           )}
           {mine && !p.affiliation && !p.bio && !p.url && (
-            <p className="text-muted mt-2 text-sm">Add a line about yourself.</p>
+            <p className="text-muted mt-3 text-sm">Add a line about yourself.</p>
           )}
-        </div>
+        </>
       )}
     </li>
   );

@@ -6,7 +6,6 @@ import { api } from "@/convex/_generated/api";
 
 export default function People() {
   const people = useQuery(api.profiles.people);
-  const invited = useQuery(api.invites.publicList);
   const me = useQuery(api.profiles.me);
   const myId = me?.profile?.status === "accepted" ? me.profile._id : undefined;
   // Your own card first, so you can check and edit it.
@@ -20,27 +19,12 @@ export default function People() {
 
       <Heading count={people?.length}>Coming</Heading>
       {people?.length === 0 && <p className="text-muted mt-4">No one yet.</p>}
-      <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Columns, not a grid: bios run from nothing to a paragraph, and rows would leave holes. */}
+      <ul className="mt-6 gap-4 sm:columns-2 lg:columns-3">
         {sorted?.map((p) => (
           <PersonCard key={p._id} p={p} mine={p._id === myId} maybe={p.attending === "maybe"} />
         ))}
       </ul>
-
-      {!!invited?.length && (
-        <>
-          <Heading count={invited.length}>Invited</Heading>
-          <ul className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-            {invited.map((i) => (
-              <li key={i._id} className="min-w-0">
-                <p className="text-[15px] leading-5 font-semibold">{i.name}</p>
-                {i.relevance && (
-                  <p className="text-muted mt-0.5 text-sm leading-5">{i.relevance}</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </main>
   );
 }
