@@ -2,14 +2,59 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { deleteSyncDoc, ensureSyncDoc } from "./collab";
-import { loadProfiles } from "./lib/profiles";
-import { getViewer, requireParticipant } from "./lib/viewer";
+import { loadProfiles, type PublicProfile } from "./lib/profiles";
+import { getViewer, isAdminEmail, requireParticipant } from "./lib/viewer";
 import { isSitePage } from "../lib/memo-path";
 import { checkMemoReact } from "./lib/reacts";
 
 export const EMPTY_DOC = JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] });
 
 const isDraft = (m: Doc<"memos">) => m.status === "draft";
+
+// Everyone credited on a memo. Older memos have only authorId.
+export const authorIdsOf = (m: Doc<"memos">) => m.authorIds ?? [m.authorId];
+export const isAuthor = (m: Doc<"memos">, id: Id<"profiles"> | undefined) =>
+  !!id && authorIdsOf(m).includes(id);
+
+const MAX_AUTHORS = 10;
+
+// Replaces a memo's author list. Organizers can set it to anyone; an author can add people
+// and take themselves off, but not take off another person. The bot counts as no one, so a
+// memo it holds (a stub, or one it drafted for someone) can be handed over by the bot itself.
+export async function setMemoAuthors(
+  ctx: MutationCtx,
+  memo: Doc<"memos">,
+  by: { profileId: Id<"profiles">; isAdmin: boolean },
+  ids: Id<"profiles">[],
+) {
+  if (isSitePage(memo)) throw new ConvexError("Site pages don't have authors.");
+  if (memo.sourceUrl) throw new ConvexError("Mirrors are credited to their original author.");
+  const current = authorIdsOf(memo);
+  if (!by.isAdmin && !current.includes(by.profileId))
+    throw new ConvexError("Only its authors and organizers can change who wrote a memo.");
+  const next = [...new Set(ids)];
+  if (!next.length) throw new ConvexError("A memo needs at least one author.");
+  if (next.length > MAX_AUTHORS) throw new ConvexError(`At most ${MAX_AUTHORS} authors.`);
+  for (const id of next) {
+    const p = await ctx.db.get(id);
+    if (!p || p.bot || !(p.status === "accepted" || isAdminEmail(p.email)))
+      throw new ConvexError("Authors have to be accepted attendees.");
+  }
+  if (!by.isAdmin)
+    for (const id of current) {
+      if (id === by.profileId || next.includes(id)) continue;
+      const p = await ctx.db.get(id);
+      if (p && !p.bot) throw new ConvexError("Only organizers can take someone else off a memo.");
+    }
+  await ctx.db.patch(memo._id, { authorIds: next, authorId: next[0] });
+  return next;
+}
+
+// Whether a memo has no person credited yet: a seeded stub, or a memo the bot started.
+async function heldByBot(ctx: QueryCtx, m: Doc<"memos">) {
+  const people = await Promise.all(authorIdsOf(m).map((id) => ctx.db.get(id)));
+  return people.every((p) => !p || p.bot);
+}
 
 export function slugify(title: string) {
   return (
@@ -58,13 +103,8 @@ export const list = query({
   handler: async (ctx) => {
     const viewer = await getViewer(ctx);
     const all = await ctx.db.query("memos").collect();
-    const visible = all.filter(
-      (m) => !isDraft(m) || (viewer?.profile && m.authorId === viewer.profile._id),
-    );
-    const authors = await loadProfiles(
-      ctx,
-      visible.map((m) => m.authorId),
-    );
+    const visible = all.filter((m) => !isDraft(m) || isAuthor(m, viewer?.profile?._id));
+    const authors = await loadProfiles(ctx, visible.flatMap(authorIdsOf));
     const rows = await Promise.all(
       visible.map(async (m) => {
         const comments = await ctx.db
@@ -85,6 +125,7 @@ export const list = query({
           sourceAuthor: m.sourceAuthor,
           updatedAt: m.updatedAt,
           author: authors.get(m.authorId) ?? null,
+          authors: credited(authorIdsOf(m), authors),
           commentCount: comments.length,
         };
       }),
@@ -103,16 +144,22 @@ export const get = query({
   handler: async (ctx, { slug }) => {
     const memo = await findMemo(ctx, slug);
     if (!memo) return null;
-    const people = await loadProfiles(ctx, [memo.authorId, memo.updatedBy]);
+    const people = await loadProfiles(ctx, [...authorIdsOf(memo), memo.updatedBy]);
     return {
       ...memo,
       slug: memo.slug ?? memo._id,
       draft: isDraft(memo),
       author: people.get(memo.authorId) ?? null,
+      authors: credited(authorIdsOf(memo), people),
       editor: people.get(memo.updatedBy) ?? null,
     };
   },
 });
+
+// The people credited, in order, leaving out the bot.
+function credited(ids: Id<"profiles">[], people: Map<Id<"profiles">, PublicProfile>) {
+  return ids.map((id) => people.get(id)).filter((p): p is PublicProfile => !!p && !p.bot);
+}
 
 // Memo 00, the homepage.
 export const home = query({
@@ -120,7 +167,14 @@ export const home = query({
   handler: async (ctx) => {
     const memo = (await ctx.db.query("memos").collect()).find((m) => m.home);
     if (!memo) return null;
-    return { ...memo, slug: memo.slug ?? memo._id, draft: false, author: null, editor: null };
+    return {
+      ...memo,
+      slug: memo.slug ?? memo._id,
+      draft: false,
+      author: null,
+      authors: [],
+      editor: null,
+    };
   },
 });
 
@@ -130,7 +184,14 @@ export const page = query({
   handler: async (ctx, { name }) => {
     const memo = (await ctx.db.query("memos").collect()).find((m) => m.page === name);
     if (!memo) return null;
-    return { ...memo, slug: memo.slug ?? memo._id, draft: false, author: null, editor: null };
+    return {
+      ...memo,
+      slug: memo.slug ?? memo._id,
+      draft: false,
+      author: null,
+      authors: [],
+      editor: null,
+    };
   },
 });
 
@@ -164,13 +225,37 @@ export const publish = mutation({
     const viewer = await getViewer(ctx);
     const memo = await ctx.db.get(id);
     if (!memo) throw new ConvexError("Memo not found.");
-    if (memo.authorId !== me._id && !viewer?.isAdmin)
-      throw new ConvexError("Only the author can publish this memo.");
+    if (!isAuthor(memo, me._id) && !viewer?.isAdmin)
+      throw new ConvexError("Only its authors can publish this memo.");
     const numbers = (await ctx.db.query("memos").collect()).map((m) => m.number ?? -1);
     await ctx.db.patch(id, {
       status: "published",
       number: memo.number ?? Math.max(0, ...numbers) + 1,
     });
+  },
+});
+
+// The authors box on a memo (components/memo/authors.tsx).
+export const setAuthors = mutation({
+  args: { id: v.id("memos"), authorIds: v.array(v.id("profiles")) },
+  handler: async (ctx, { id, authorIds }) => {
+    const me = await requireParticipant(ctx);
+    const viewer = await getViewer(ctx);
+    const memo = await ctx.db.get(id);
+    if (!memo) throw new ConvexError("Memo not found.");
+    await setMemoAuthors(ctx, memo, { profileId: me._id, isAdmin: !!viewer?.isAdmin }, authorIds);
+  },
+});
+
+// Claiming a memo no person holds yet (a stub) makes you its author.
+export const claim = mutation({
+  args: { id: v.id("memos") },
+  handler: async (ctx, { id }) => {
+    const me = await requireParticipant(ctx);
+    const memo = await ctx.db.get(id);
+    if (!memo || isSitePage(memo) || memo.sourceUrl) throw new ConvexError("Memo not found.");
+    if (!(await heldByBot(ctx, memo))) throw new ConvexError("Someone has already claimed this.");
+    await ctx.db.patch(id, { authorIds: [me._id], authorId: me._id });
   },
 });
 
@@ -195,8 +280,8 @@ export const remove = mutation({
     const viewer = await getViewer(ctx);
     const memo = await ctx.db.get(id);
     if (!memo || isSitePage(memo)) return;
-    if (memo.authorId !== me._id && !viewer?.isAdmin)
-      throw new ConvexError("Only the author can delete a memo.");
+    if (!isAuthor(memo, me._id) && !viewer?.isAdmin)
+      throw new ConvexError("Only its authors can delete a memo.");
     for (const table of ["memoComments", "reactions"] as const) {
       const rows = await ctx.db
         .query(table)

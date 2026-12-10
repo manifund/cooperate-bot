@@ -94,7 +94,9 @@ export default defineSchema({
     status: v.optional(v.union(v.literal("draft"), v.literal("published"))), // unset = published
     home: v.optional(v.boolean()),
     page: v.optional(v.string()),
-    authorId: v.id("profiles"),
+    authorId: v.id("profiles"), // the first of authorIds
+    // Everyone credited, who can publish, rename and delete it. Unset = [authorId].
+    authorIds: v.optional(v.array(v.id("profiles"))),
     body: v.string(), // Tiptap JSON
     text: v.string(), // plain text, for previews and LLMs
     // Mirrors of memos published elsewhere.

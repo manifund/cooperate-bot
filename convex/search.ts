@@ -4,6 +4,7 @@ import { query } from "./_generated/server";
 import { BOT_NAME } from "./lib/improve";
 import { loadProfiles } from "./lib/profiles";
 import { getViewer } from "./lib/viewer";
+import { isAuthor } from "./memos";
 
 // The ⌘K palette (components/command-palette.tsx). `index` is everything small enough to
 // filter on the client as you type: memo titles, people, channels. `text` searches inside memo
@@ -14,7 +15,7 @@ export const index = query({
   handler: async (ctx) => {
     const viewer = await getViewer(ctx);
     const memos = (await ctx.db.query("memos").collect()).filter(
-      (m) => m.status !== "draft" || m.authorId === viewer?.profile?._id,
+      (m) => m.status !== "draft" || isAuthor(m, viewer?.profile?._id),
     );
     const authors = await loadProfiles(
       ctx,
@@ -77,7 +78,7 @@ export const text = query({
         .query("memos")
         .withSearchIndex("search_text", (s) => s.search("text", term))
         .take(12)
-    ).filter((m) => m.status !== "draft" || m.authorId === viewer?.profile?._id);
+    ).filter((m) => m.status !== "draft" || isAuthor(m, viewer?.profile?._id));
 
     const messageHits = await ctx.db
       .query("messages")

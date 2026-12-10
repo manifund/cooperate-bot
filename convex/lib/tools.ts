@@ -263,6 +263,29 @@ export const TOOLS: Tool[] = [
       ctx.runMutation(internal.agentTools.publishMemo, { actor, slug: need(a, "slug") }),
   },
   {
+    name: "set_memo_authors",
+    description:
+      "Set who's credited as a memo's authors, by name (accepted attendees; see list_people). Authors can publish, rename and delete it. Organizers can set anyone; an author can add people and take themselves off. A memo the bot holds (a stub, or one drafted for someone) can be handed to the person it's for: when you draft a memo for someone, make them its author.",
+    inputSchema: obj(
+      {
+        slug: str("The memo's slug."),
+        authors: {
+          type: "array",
+          items: { type: "string" },
+          description: "Everyone who should be credited, in order, by full name.",
+        },
+      },
+      ["slug", "authors"],
+    ),
+    access: "write",
+    run: (ctx, actor, a) =>
+      ctx.runMutation(internal.agentTools.setMemoAuthorsTool, {
+        actor,
+        slug: need(a, "slug"),
+        authors: Array.isArray(a.authors) ? a.authors.map(String) : [],
+      }),
+  },
+  {
     name: "web_search",
     description: "Search the web. Returns a short summary of what it found, with source URLs.",
     inputSchema: obj({ query: str("What to search for.") }, ["query"]),
@@ -326,6 +349,8 @@ export function stepFor(name: string, args: Record<string, unknown>) {
       return `Commenting on ${a("slug")}`;
     case "create_memo":
       return `Drafting the memo “${a("title")}”`;
+    case "set_memo_authors":
+      return `Changing who wrote ${a("slug")}`;
     case "update_memo":
     case "edit_memo":
       return `Editing the memo ${a("slug")}`;

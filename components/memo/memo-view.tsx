@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Avatar } from "@/components/avatar";
 import { HereNow } from "@/components/here-now";
 import { api } from "@/convex/_generated/api";
 import { useSeededQuery } from "@/lib/seeded-query";
@@ -18,6 +17,7 @@ import { MemoEditor, type SaveStatus, type Selection } from "./editor";
 import { MemoSidebar, memoLabel } from "./memo-sidebar";
 import type { RemoteCursor } from "./presence-cursors";
 import { ReactChips } from "./reactions";
+import { AuthorNames, AuthorsEditor, ClaimMemo, authorsOf } from "./authors";
 import { AgentTab, CommentsList, SidePanelTabs } from "./side-panel";
 
 type MemoDoc = NonNullable<ReturnType<typeof useQuery<typeof api.memos.get>>>;
@@ -283,7 +283,12 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
           )}
           <article className="mx-auto max-w-[760px] px-5 py-10 sm:px-10">
             <Title id={memo._id} title={memo.title} editable={editable} />
-            <Byline memo={memo} />
+            <Byline
+              memo={memo}
+              myProfileId={myProfileId}
+              isAdmin={!!me?.isAdmin}
+              canParticipate={canParticipate}
+            />
             <div className="mt-8">{editorEl}</div>
             <div className="mt-10">{reacts}</div>
             <PublicNote />
@@ -400,7 +405,7 @@ function DocHeader({
   crowd: Crowd;
 }) {
   const publish = useMutation(api.memos.publish);
-  const canPublish = memo.draft && (memo.authorId === myProfileId || isAdmin);
+  const canPublish = memo.draft && (authorsOf(memo).some((a) => a._id === myProfileId) || isAdmin);
   return (
     <div className="border-line flex flex-wrap items-center gap-4 border-b px-5 py-3 sm:px-8">
       <p className="min-w-0 truncate text-[17px]">
@@ -527,7 +532,20 @@ function Toolbar({
   );
 }
 
-function Byline({ memo }: { memo: MemoDoc }) {
+function Byline({
+  memo,
+  myProfileId,
+  isAdmin,
+  canParticipate,
+}: {
+  memo: MemoDoc;
+  myProfileId?: Id<"profiles">;
+  isAdmin: boolean;
+  canParticipate: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const isAuthor = !!myProfileId && authorsOf(memo).some((a) => a._id === myProfileId);
+  const canEditAuthors = !memo.sourceUrl && !isSitePage(memo) && (isAdmin || isAuthor);
   const updated = new Date(memo.updatedAt).toLocaleString([], {
     month: "short",
     day: "numeric",
@@ -546,14 +564,20 @@ function Byline({ memo }: { memo: MemoDoc }) {
         </a>
       </span>,
     );
-  else if (memo.author && !memo.author.bot)
+  else
     parts.push(
-      <span key="a" className="inline-flex items-center gap-1.5">
-        <Avatar name={memo.author.name} image={memo.author.image} size={20} />
-        {memo.author.name}
+      <span key="a" className="inline-flex flex-wrap items-center gap-1.5">
+        {authorsOf(memo).length ? <AuthorNames authors={authorsOf(memo)} /> : "Open for an author"}
+        {!authorsOf(memo).length && canParticipate && !isSitePage(memo) && (
+          <ClaimMemo id={memo._id} />
+        )}
+        {canEditAuthors && !editing && (
+          <button onClick={() => setEditing(true)} className="text-muted underline">
+            {isAdmin ? "Assign" : "Add co-author"}
+          </button>
+        )}
       </span>,
     );
-  else parts.push(<span key="o">Open for an author</span>);
   if (session)
     parts.push(
       <span key="s">
@@ -567,14 +591,25 @@ function Byline({ memo }: { memo: MemoDoc }) {
     </span>,
   );
   return (
-    <p className="text-muted mt-3 flex flex-wrap items-center gap-x-1.5">
-      {parts.map((p, i) => (
-        <span key={i} className="inline-flex items-center gap-1.5">
-          {i > 0 && <span aria-hidden="true">·</span>}
-          {p}
-        </span>
-      ))}
-    </p>
+    <>
+      <p className="text-muted mt-3 flex flex-wrap items-center gap-x-1.5">
+        {parts.map((p, i) => (
+          <span key={i} className="inline-flex items-center gap-1.5">
+            {i > 0 && <span aria-hidden="true">·</span>}
+            {p}
+          </span>
+        ))}
+      </p>
+      {editing && canEditAuthors && (
+        <AuthorsEditor
+          id={memo._id}
+          authors={authorsOf(memo)}
+          myProfileId={myProfileId}
+          isAdmin={isAdmin}
+          onDone={() => setEditing(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -612,7 +647,8 @@ function DeleteMemo({
 }) {
   const remove = useMutation(api.memos.remove);
   const router = useRouter();
-  if (isSitePage(memo) || !(isAdmin || (myProfileId && memo.authorId === myProfileId))) return null;
+  if (isSitePage(memo) || !(isAdmin || authorsOf(memo).some((a) => a._id === myProfileId)))
+    return null;
   return (
     <button
       onClick={async () => {
