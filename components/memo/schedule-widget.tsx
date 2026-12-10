@@ -6,7 +6,7 @@ import type { CSSProperties } from "react";
 import { api } from "@/convex/_generated/api";
 import { useSeededQuery } from "@/lib/seeded-query";
 import { event } from "@/lib/event";
-import { slotMemos } from "@/lib/schedule";
+import { slotMemos, type ScheduleMemo, type Slot } from "@/lib/schedule";
 import { ScheduleNode } from "./schedule-node";
 
 // The Schedule memo's live block: session slots, filled as memos are published.
@@ -73,19 +73,7 @@ export function SessionGrid() {
               </div>
               {r.slots.map((s, i) =>
                 s.memo ? (
-                  <Link
-                    key={s.room}
-                    href={`/memos/${s.memo.slug}`}
-                    className={`group flex min-h-[92px] flex-col justify-between gap-3 rounded-xl p-3.5 transition hover:-translate-y-px hover:shadow-[0_2px_10px_rgba(0,0,0,0.06)] ${roomStyle(i).tint}`}
-                  >
-                    <span className="font-serif text-[16px] leading-snug group-hover:underline">
-                      {s.memo.title}
-                    </span>
-                    <span className="text-muted flex items-center gap-1.5 font-mono text-[11px] sm:hidden">
-                      <span className={`size-1.5 rounded-full ${roomStyle(i).dot}`} />
-                      {s.room}
-                    </span>
-                  </Link>
+                  <SessionCard key={s.room} slot={s} index={i} />
                 ) : (
                   <Link
                     key={s.room}
@@ -120,5 +108,62 @@ export function SessionGrid() {
         </section>
       )}
     </div>
+  );
+}
+
+// A filled slot. The whole card opens the memo; a remote session's Meet link sits on top.
+function SessionCard({ slot: s, index: i }: { slot: Slot<ScheduleMemo>; index: number }) {
+  return (
+    <div
+      className={`group relative flex min-h-[92px] flex-col justify-between gap-3 rounded-xl p-3.5 transition hover:-translate-y-px hover:shadow-[0_2px_10px_rgba(0,0,0,0.06)] ${roomStyle(i).tint}`}
+    >
+      <div className="flex flex-col gap-1">
+        <Link
+          href={`/memos/${s.memo!.slug}`}
+          className="font-serif text-[16px] leading-snug no-underline after:absolute after:inset-0 after:rounded-xl"
+        >
+          <span className="group-hover:underline">{s.memo!.title}</span>
+        </Link>
+        {s.leaders.length > 0 && (
+          <span className="text-muted text-[13px] leading-snug">{s.leaders.join(", ")}</span>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        {s.remote && (
+          <a
+            href={s.remote}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Join on Google Meet"
+            className="text-ink border-ink/15 relative z-10 inline-flex items-center gap-1.5 rounded-full border bg-white/70 py-0.5 pr-2.5 pl-2 font-mono text-[11px] leading-5 tracking-[0.04em] whitespace-nowrap uppercase no-underline transition hover:bg-white"
+          >
+            <VideoIcon />
+            Remote · Join
+          </a>
+        )}
+        <span className="text-muted flex items-center gap-1.5 font-mono text-[11px] sm:hidden">
+          <span className={`size-1.5 rounded-full ${roomStyle(i).dot}`} />
+          {s.room}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function VideoIcon({ className = "size-3.5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <rect x="2.5" y="6" width="13" height="12" rx="2.5" />
+      <path d="m15.5 10.5 5-3v9l-5-3" />
+    </svg>
   );
 }

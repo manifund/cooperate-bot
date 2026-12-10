@@ -1,4 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
+import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { ensureSyncDoc } from "./collab";
 import { ensureBot } from "./lib/bot";
@@ -287,5 +288,19 @@ export const all = internalMutation({
       added++;
     }
     return { channels: CHANNELS.length, memosAdded: added, memosUpdated: updated };
+  },
+});
+
+// Takes a published memo off the site and the schedule without deleting it (it goes back to
+// draft, visible to its authors). `bunx convex run seed:unpublish '{"slug":"…"}'`.
+export const unpublish = internalMutation({
+  args: { slug: v.string() },
+  handler: async (ctx, { slug }) => {
+    const memo = await ctx.db
+      .query("memos")
+      .withIndex("by_slug", (q) => q.eq("slug", slug))
+      .first();
+    if (!memo) throw new Error(`No memo ${slug}`);
+    await ctx.db.patch(memo._id, { status: "draft" });
   },
 });

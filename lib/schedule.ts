@@ -1,4 +1,4 @@
-import { event } from "./event";
+import { event, type PinnedSession } from "./event";
 
 // Memo sessions, filled in live: pinned sessions (event.sessions) keep their slot, and every
 // other published memo takes the next open slot: numbered memos in publish order, then
@@ -13,11 +13,29 @@ export type ScheduleMemo = {
   draft?: boolean;
   number?: number;
   sourceUrl?: string;
+  sourceAuthor?: string;
+  // Credited people (the bot is left out upstream).
+  authors?: { name: string }[];
   updatedAt: number;
 };
 
-export type Slot<M extends ScheduleMemo> = { time: string; room: string; memo: M | null };
+export type Slot<M extends ScheduleMemo> = {
+  time: string;
+  room: string;
+  memo: M | null;
+  // Who runs it: the pinned session's leaders, else the memo's authors (or a mirror's author).
+  leaders: string[];
+  // A video call link for remote sessions.
+  remote?: string;
+};
 export type Row<M extends ScheduleMemo> = { time: string; slots: Slot<M>[] };
+
+const roomOf = (s: PinnedSession) => (s.remote ? event.remoteRoom : (s.room ?? event.rooms[0]));
+
+function leadersOf(m: ScheduleMemo) {
+  if (m.authors?.length) return m.authors.map((a) => a.name);
+  return m.sourceAuthor ? [m.sourceAuthor] : [];
+}
 
 const rank = (m: ScheduleMemo) => (m.number !== undefined ? 0 : m.sourceUrl ? 1 : 2);
 
@@ -28,24 +46,32 @@ export function slotMemos<M extends ScheduleMemo>(memos: M[]) {
       (a, b) => rank(a) - rank(b) || (a.number ?? 0) - (b.number ?? 0) || b.updatedAt - a.updatedAt,
     );
   const bySlug = new Map(candidates.map((m) => [m.slug, m]));
-  const pinned = new Map<string, M>();
+  const pinned = new Map<string, { memo: M; session: PinnedSession }>();
   for (const s of event.sessions) {
     const m = bySlug.get(s.memo);
-    if (m) pinned.set(`${s.time}|${s.room}`, m);
+    if (m) pinned.set(`${s.time}|${roomOf(s)}`, { memo: m, session: s });
   }
-  const placed = new Set(pinned.values());
+  const placed = new Set([...pinned.values()].map((p) => p.memo));
   const queue = candidates.filter((m) => !placed.has(m));
 
   const rows: Row<M>[] = event.sessionTimes.map((time) => ({
     time,
-    slots: event.rooms.map((room) => ({
-      time,
-      room,
-      memo: pinned.get(`${time}|${room}`) ?? null,
-    })),
+    slots: event.rooms.map((room): Slot<M> => {
+      const p = pinned.get(`${time}|${room}`);
+      return {
+        time,
+        room,
+        memo: p?.memo ?? null,
+        leaders: p?.session.leaders ?? (p ? leadersOf(p.memo) : []),
+        remote: p?.session.remote,
+      };
+    }),
   }));
   for (const slot of rows.flatMap((r) => r.slots))
-    if (!slot.memo && queue.length) slot.memo = queue.shift()!;
+    if (!slot.memo && queue.length) {
+      slot.memo = queue.shift()!;
+      slot.leaders = leadersOf(slot.memo);
+    }
   return { rows, waiting: queue };
 }
 
@@ -65,7 +91,15 @@ export function scheduleMarkdown(memos: ScheduleMemo[], site: string) {
   for (const r of rows)
     lines.push(
       `| ${r.time} | ${r.slots
-        .map((s) => (s.memo ? `[${s.memo.title}](${site}/memos/${s.memo.slug})` : "open slot"))
+        .map((s) => {
+          if (!s.memo) return "open slot";
+          const extra = [
+            s.leaders.length && `led by ${s.leaders.join(", ")}`,
+            s.remote && `remote: ${s.remote}`,
+          ].filter(Boolean);
+          const link = `[${s.memo.title}](${site}/memos/${s.memo.slug})`;
+          return extra.length ? `${link} (${extra.join("; ")})` : link;
+        })
         .join(" | ")} |`,
     );
   if (waiting.length)

@@ -582,6 +582,19 @@ function Byline({
     parts.push(
       <span key="s">
         session {session.time}, {session.room}
+        {session.remote && (
+          <>
+            , remote:{" "}
+            <a
+              href={session.remote}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            >
+              join on Google Meet
+            </a>
+          </>
+        )}
       </span>,
     );
   parts.push(

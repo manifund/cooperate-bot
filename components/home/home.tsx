@@ -48,8 +48,14 @@ function UpNext() {
           <Link key={s.time + s.room} href={`/memos/${s.memo!.slug}`} className={card}>
             <span className="font-mono text-[13px]">
               {s.time} · {s.room}
+              {s.remote ? " · Remote" : ""}
             </span>
-            <span className="font-serif text-2xl leading-tight">{s.memo!.title}</span>
+            <span className="flex flex-col gap-1.5">
+              <span className="font-serif text-2xl leading-tight">{s.memo!.title}</span>
+              {s.leaders.length > 0 && (
+                <span className="text-muted text-[15px]">{s.leaders.join(", ")}</span>
+              )}
+            </span>
           </Link>
         ))}
         <Link

@@ -129,7 +129,9 @@ export const whoami = internalQuery({
 
 // The memo sessions as they're slotted right now (lib/schedule.ts).
 async function sessionsText(ctx: QueryCtx) {
-  const memos = (await ctx.db.query("memos").collect()).map((m) => ({
+  const docs = await ctx.db.query("memos").collect();
+  const people = await loadProfiles(ctx, docs.flatMap(authorIdsOf));
+  const memos = docs.map((m) => ({
     _id: m._id,
     slug: m.slug ?? m._id,
     title: m.title,
@@ -138,6 +140,11 @@ async function sessionsText(ctx: QueryCtx) {
     draft: m.status === "draft",
     number: m.number,
     sourceUrl: m.sourceUrl,
+    sourceAuthor: m.sourceAuthor,
+    authors: authorIdsOf(m)
+      .map((id) => people.get(id))
+      .filter((p) => p && !p.bot)
+      .map((p) => ({ name: p!.name })),
     updatedAt: m.updatedAt,
   }));
   return scheduleMarkdown(memos, SITE);

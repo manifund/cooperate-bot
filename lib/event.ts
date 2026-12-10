@@ -1,6 +1,34 @@
 // Everything event-specific lives here, so the site can be forked for another
 // workshop or memo session by editing this file (and convex/seed.ts).
 
+// A session pinned to a slot. Remote ones (a video call link) always go in event.remoteRoom.
+// leaders names who runs it when they aren't credited on the memo (e.g. no account yet).
+export type PinnedSession = {
+  time: string;
+  memo: string;
+  room?: string;
+  leaders?: string[];
+  remote?: string;
+};
+
+const sessions: PinnedSession[] = [
+  { time: "2:00", room: "Room A", memo: "agentic-wallets" },
+  {
+    time: "2:00",
+    memo: "peter-salibs-session",
+    leaders: ["Peter Salib"],
+    remote: "https://meet.google.com/frb-edky-zsd",
+  },
+  { time: "2:00", room: "Room C", memo: "open-questions-in-deals-with-ai" },
+  {
+    time: "3:00",
+    memo: "rachel-shus-session",
+    leaders: ["Rachel Shu"],
+    remote: "https://meet.google.com/cmh-ajtp-yve",
+  },
+  { time: "5:00", room: "Room A", memo: "funding-and-fieldbuilding" },
+];
+
 export const event = {
   name: "cooperate.bot",
   tagline:
@@ -24,11 +52,9 @@ export const event = {
   sessionTimes: ["2:00", "3:00", "4:00", "5:00"],
   sessionLength: "45 min",
   // Sessions fixed to a slot, by memo slug. Everything else slots in as it's published.
-  sessions: [
-    { time: "2:00", room: "Room A", memo: "agentic-wallets" },
-    { time: "2:00", room: "Room B", memo: "legal-status-of-acorps" },
-    { time: "2:00", room: "Room C", memo: "open-questions-in-deals-with-ai" },
-  ],
+  sessions,
+  // Remote sessions are always here, so the room with the screen stays the same all day.
+  remoteRoom: "Room B",
   // The day's outline, seeded into the Schedule memo (organizers edit it there afterwards).
   schedule: [
     { time: "1:00", title: "Arrive, coffee, introductions" },
