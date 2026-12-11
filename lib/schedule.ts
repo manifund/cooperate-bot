@@ -31,6 +31,9 @@ export type Slot<M extends ScheduleMemo> = {
 // whole: one session for everyone (outside memo-session hours), across every room.
 export type Row<M extends ScheduleMemo> = { time: string; slots: Slot<M>[]; whole?: boolean };
 
+// "2:00" -> "2pm", "2:30" -> "2:30pm". Every session time is in the afternoon or evening.
+export const displayTime = (t: string) => `${t.replace(/:00$/, "")}pm`;
+
 const isWhole = (s: PinnedSession) => !(event.sessionTimes as readonly string[]).includes(s.time);
 const hour = (t: string) => parseInt(t, 10) + parseInt(t.split(":")[1] ?? "0", 10) / 60;
 
@@ -115,7 +118,7 @@ export function scheduleMarkdown(memos: ScheduleMemo[], site: string) {
   ];
   for (const r of rows)
     lines.push(
-      `| ${r.time} | ${r.slots
+      `| ${displayTime(r.time)} | ${r.slots
         .map((s) => {
           if (!s.memo) return "open slot";
           const extra = [

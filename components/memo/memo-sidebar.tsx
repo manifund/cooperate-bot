@@ -5,7 +5,7 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useSeededQuery } from "@/lib/seeded-query";
 import { memoPath } from "@/lib/memo-path";
-import { slotMemos } from "@/lib/schedule";
+import { displayTime, slotMemos } from "@/lib/schedule";
 
 type Row = NonNullable<ReturnType<typeof useQuery<typeof api.memos.list>>>[number];
 
@@ -48,7 +48,7 @@ export function MemoSidebar({ current, variant }: { current?: string; variant: "
           </span>
           {timeOf.has(m.slug) && (
             <span className="text-muted shrink-0 font-mono text-xs font-normal">
-              {timeOf.get(m.slug)}
+              {displayTime(timeOf.get(m.slug)!)}
             </span>
           )}
           {m.draft && active && (

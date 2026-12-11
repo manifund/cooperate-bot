@@ -6,7 +6,7 @@ import type { CSSProperties } from "react";
 import { api } from "@/convex/_generated/api";
 import { useSeededQuery } from "@/lib/seeded-query";
 import { event } from "@/lib/event";
-import { slotMemos, type ScheduleMemo, type Slot } from "@/lib/schedule";
+import { displayTime, slotMemos, type ScheduleMemo, type Slot } from "@/lib/schedule";
 import { ScheduleNode } from "./schedule-node";
 
 // The Schedule memo's live block: session slots, filled as memos are published.
@@ -70,7 +70,7 @@ export function SessionGrid() {
           {rows.map((r) => (
             <div key={r.time} className={`grid grid-cols-1 gap-2 ${cols}`}>
               <div className="flex items-baseline gap-2 px-1 pt-3 sm:flex-col sm:gap-0.5">
-                <span className="font-mono text-[15px] font-medium">{r.time}</span>
+                <span className="font-mono text-[15px] font-medium">{displayTime(r.time)}</span>
                 {!r.whole && (
                   <span className="text-muted font-mono text-[11px]">{event.sessionLength}</span>
                 )}

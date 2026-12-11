@@ -5,7 +5,7 @@ import { MemoView } from "@/components/memo/memo-view";
 import { api } from "@/convex/_generated/api";
 import { event } from "@/lib/event";
 import { useSeededQuery } from "@/lib/seeded-query";
-import { slotMemos } from "@/lib/schedule";
+import { displayTime, slotMemos } from "@/lib/schedule";
 
 // The homepage is Memo 00: the same reader, comments and reacts as any memo.
 export function Home() {
@@ -47,7 +47,7 @@ function UpNext() {
         {next.map((s) => (
           <Link key={s.time + s.room} href={`/memos/${s.memo!.slug}`} className={card}>
             <span className="font-mono text-[13px]">
-              {s.time} · {s.room}
+              {displayTime(s.time)} · {s.room}
               {s.remote ? " · Remote" : ""}
             </span>
             <span className="flex flex-col gap-1.5">

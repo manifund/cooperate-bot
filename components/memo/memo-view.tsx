@@ -23,7 +23,7 @@ import { api } from "@/convex/_generated/api";
 import { useSeededQuery } from "@/lib/seeded-query";
 import type { Id } from "@/convex/_generated/dataModel";
 import { isSitePage } from "@/lib/memo-path";
-import { slotOf } from "@/lib/schedule";
+import { displayTime, slotOf } from "@/lib/schedule";
 import { usePresence, type Crowd } from "@/lib/presence";
 import { when, type Comment } from "./comments";
 import { MemoEditor, type SaveStatus, type Selection } from "./editor";
@@ -611,7 +611,7 @@ function Byline({
   if (session)
     parts.push(
       <span key="s">
-        session {session.time}, {session.room}
+        session {displayTime(session.time)}, {session.room}
         {session.remote && (
           <>
             , remote:{" "}
