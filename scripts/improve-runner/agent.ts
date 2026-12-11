@@ -54,7 +54,8 @@ export async function runAgent(input: string, resume?: string) {
       maxTurns: 150,
       permissionMode: "bypassPermissions",
       allowDangerouslySkipPermissions: true,
-      settingSources: ["project"], // loads CLAUDE.md
+      settingSources: ["project"], // loads CLAUDE.md and .claude/skills
+      skills: "all", // frontend-design, for UI work
       outputFormat: { type: "json_schema", schema: RESULT_SCHEMA },
       mcpServers: siteMcp(),
       systemPrompt: { type: "preset", preset: "claude_code", append: RULES },

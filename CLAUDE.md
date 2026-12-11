@@ -19,6 +19,21 @@ There is one Convex deployment, `incredible-skunk-751` (a dev deployment), and i
 - Small changes (copy, styling, bug fixes, config): commit and push straight to `main` without asking. Pushing to `main` deploys to cooperate.bot.
 - Big features or risky changes (schema migrations, auth, new pages or flows): open a branch and a PR instead.
 
+## Design
+
+The site already has a look: tokens in `app/globals.css` (blue means AI, pink means human; keep that strict), Geist for UI, Literata for memo text, line icons in `components/icons.tsx`. Work within it. For new UI or a redesign, also load the `frontend-design` skill (`.claude/skills/`), and use its craft and anti-slop advice without reinventing the palette or fonts unless asked.
+
+How to avoid slop:
+
+- Prefer an icon (with a `title`/`aria-label`) over a text button or label when the meaning is clear.
+- When in doubt, leave it out. Adding something later is easy; removing it once people are used to it is not. No helper text, hints, subtitles, empty-state essays or "Tip:" lines unless they're needed.
+- Keep copy short and plain. No LLM-ese: no "seamlessly", "effortlessly", "dive in", "unlock", "elevate", no exclamation marks, no em-dash flourishes, no restating the heading in the body.
+- One visual idea per change. No new card wrappers, shadows, gradients, badges, ALL-CAPS eyebrow labels or `A · B · C` meta strings unless the content needs them.
+- Match the spacing, radius and type sizes of neighboring UI before inventing new ones.
+- Check it on mobile (390px) too.
+
+`bun scripts/screenshot.ts /path out.png [--mobile]` renders a page to look at. It's optional: worth it when how something looks is the point (a new page or section, a layout change, a redesign) and not for copy, a color or a one-line fix.
+
 ## @bot
 
 Mentioning `@bot` in any chat channel asks the site's bot a question or asks it to change the site. It's a trimmed port of just-write's @Claude (`manifund/just-write`, its CLAUDE.md "@Claude improvements").
