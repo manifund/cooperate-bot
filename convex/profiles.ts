@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { aiAlong, attending, rsvpStatus } from "./schema";
 import { welcome } from "./lib/bot";
@@ -208,5 +208,14 @@ export const setStatus = mutation({
     const before = await ctx.db.get(id);
     await ctx.db.patch(id, { status });
     if (status === "accepted" && before?.status !== "accepted") await welcome(ctx, id);
+  },
+});
+
+// Set people's profile photos from the CLI, e.g. images hosted in public/avatars:
+// bunx convex run profiles:setImages '{"images":[{"id":"…","image":"https://cooperate.bot/avatars/x.jpg"}]}'
+export const setImages = internalMutation({
+  args: { images: v.array(v.object({ id: v.id("profiles"), image: v.string() })) },
+  handler: async (ctx, { images }) => {
+    for (const { id, image } of images) await ctx.db.patch(id, { image });
   },
 });
