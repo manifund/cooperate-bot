@@ -6,14 +6,15 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { calendarUrl, event } from "@/lib/event";
 
-// The slim bar under the top bar once someone has RSVP'd. Chat needs the room, so it skips it.
+// The slim bar under the top bar once someone has RSVP'd. Chat needs the room, and memos
+// have their own header bar, so both skip it.
 export function RsvpBar() {
   const me = useQuery(api.profiles.me);
   const pathname = usePathname();
   const p = me?.profile;
   const status = p?.status;
   if (status !== "accepted" && status !== "requested") return null;
-  if (pathname.startsWith("/chat") || pathname.startsWith("/rsvp")) return null;
+  if (["/chat", "/rsvp", "/memos"].some((p) => pathname.startsWith(p))) return null;
   // Invitees are accepted on sign-in but haven't said whether they're coming.
   const attending = p?.attending ?? (p?.invited ? undefined : "yes");
   const label =

@@ -25,7 +25,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { isSitePage } from "@/lib/memo-path";
 import { slotOf } from "@/lib/schedule";
 import { usePresence, type Crowd } from "@/lib/presence";
-import type { Comment } from "./comments";
+import { when, type Comment } from "./comments";
 import { MemoEditor, type SaveStatus, type Selection } from "./editor";
 import { MemoSidebar, memoLabel } from "./memo-sidebar";
 import type { RemoteCursor } from "./presence-cursors";
@@ -268,6 +268,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
         myProfileId={myProfileId}
         isAdmin={!!me?.isAdmin}
         crowd={presence.crowd}
+        status={editable ? status : "saved"}
       />
       <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_380px]">
         <aside className="border-line hidden border-r p-5 lg:block">
@@ -277,7 +278,6 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
           {editable && editor && (
             <Toolbar
               editor={editor}
-              status={status}
               upload={upload}
               onImages={(files) => insertImagesRef.current?.(files)}
             />
@@ -392,6 +392,7 @@ function DocHeader({
   myProfileId,
   isAdmin,
   crowd,
+  status,
 }: {
   memo: MemoDoc;
   canEdit: boolean;
@@ -400,6 +401,7 @@ function DocHeader({
   myProfileId?: Id<"profiles">;
   isAdmin: boolean;
   crowd: Crowd;
+  status: SaveStatus;
 }) {
   const publish = useMutation(api.memos.publish);
   const canPublish = memo.draft && (authorsOf(memo).some((a) => a._id === myProfileId) || isAdmin);
@@ -413,6 +415,7 @@ function DocHeader({
         {memo.draft ? memo.title : memoLabel({ ...memo, home: !!memo.home })}
       </p>
       <div className="ml-auto flex items-center gap-4">
+        <EditedAt memo={memo} status={status} />
         <HereNow crowd={crowd} />
         {canEdit && (
           <label className="text-muted flex items-center gap-2">
@@ -440,14 +443,45 @@ function DocHeader({
   );
 }
 
+// "Edited 15m ago", like Notion's header; "Saving…" while this person's edits are in flight.
+function EditedAt({ memo, status }: { memo: MemoDoc; status: SaveStatus }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  if (status === "error")
+    return (
+      <span className="text-reject" aria-live="polite">
+        Not saved. Check your connection.
+      </span>
+    );
+  if (status === "saving")
+    return (
+      <span className="text-muted" aria-live="polite">
+        Saving…
+      </span>
+    );
+  const full = new Date(memo.updatedAt).toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const by = memo.editor && !memo.editor.bot ? ` by ${memo.editor.name}` : "";
+  return (
+    <span className="text-muted whitespace-nowrap" title={`Edited ${full}${by}`}>
+      Edited {when(memo.updatedAt)}
+    </span>
+  );
+}
+
 function Toolbar({
   editor,
-  status,
   upload,
   onImages,
 }: {
   editor: Editor;
-  status: SaveStatus;
   upload: string | null;
   onImages: (files: File[]) => void;
 }) {
@@ -525,18 +559,10 @@ function Toolbar({
         <QuoteIcon />
       </ToolButton>
       <span
-        className={`ml-auto text-sm ${
-          status === "error" || (upload && !uploading) ? "text-reject" : "text-muted"
-        }`}
+        className={`ml-auto text-sm ${upload && !uploading ? "text-reject" : "text-muted"}`}
         aria-live="polite"
       >
-        {upload
-          ? upload
-          : status === "saving"
-            ? "Saving…"
-            : status === "error"
-              ? "Not saved. Check your connection."
-              : "Saved"}
+        {upload}
       </span>
     </div>
   );
@@ -556,12 +582,6 @@ function Byline({
   const [editing, setEditing] = useState(false);
   const isAuthor = !!myProfileId && authorsOf(memo).some((a) => a._id === myProfileId);
   const canEditAuthors = !memo.sourceUrl && !isSitePage(memo) && (isAdmin || isAuthor);
-  const updated = new Date(memo.updatedAt).toLocaleString([], {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
   const memos = useQuery(api.memos.list);
   const session = memos && slotOf(memos, memo.slug);
   const parts: ReactNode[] = [];
@@ -607,12 +627,6 @@ function Byline({
         )}
       </span>,
     );
-  parts.push(
-    <span key="e">
-      edited {updated}
-      {memo.editor && !memo.editor.bot ? ` by ${memo.editor.name}` : ""}
-    </span>,
-  );
   return (
     <>
       <p className="text-muted mt-3 flex flex-wrap items-center gap-x-1.5">
