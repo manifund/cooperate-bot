@@ -170,8 +170,8 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
           {data === null ? (
             <Empty>
               There’s no #{slug} channel.{" "}
-              <Link href="/chat/site" className="underline">
-                Go to #site
+              <Link href="/chat/general" className="underline">
+                Go to #general
               </Link>
             </Empty>
           ) : (

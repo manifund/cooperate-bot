@@ -14,8 +14,9 @@ export const channels = query({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("channels").collect();
-    // #site comes first even before the seed's new order is re-run on the live database.
-    const rank = (c: Doc<"channels">) => (c.slug === "site" ? -1 : c.order);
+    // #general comes first, then #site, whatever order the live rows were seeded in.
+    const rank = (c: Doc<"channels">) =>
+      c.slug === "general" ? -2 : c.slug === "site" ? -1 : c.order;
     return rows.sort((a, b) => rank(a) - rank(b));
   },
 });
