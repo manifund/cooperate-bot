@@ -140,19 +140,22 @@ export const resolveToken = internalQuery({
     const id = ctx.db.normalizeId("improvements", m[1]);
     const r = id && (await ctx.db.get(id));
     if (!r || r.status !== "running" || r.runTokenHash !== (await hashRunToken(m[2]))) return null;
-    return { actor: await botActor(ctx) };
+    return { actor: await botActor(ctx, r) };
   },
 });
 
-export async function botActor(ctx: QueryCtx): Promise<Actor> {
+// The bot, with an organizer's rights when an organizer started the run.
+export async function botActor(ctx: QueryCtx, run?: Doc<"improvements"> | null): Promise<Actor> {
   const bot = await getBot(ctx);
   if (!bot) throw new ConvexError("The bot's profile is missing. Run seed:all.");
-  return actorFor(bot);
+  const requester = run && (await ctx.db.get(run.requesterId));
+  const forOrganizer = !!requester && !requester.bot && isAdminEmail(requester.email);
+  return { ...actorFor(bot), isAdmin: forOrganizer };
 }
 
 export const botActorQuery = internalQuery({
-  args: {},
-  handler: async (ctx) => await botActor(ctx),
+  args: { run: v.optional(v.id("improvements")) },
+  handler: async (ctx, { run }) => await botActor(ctx, run && (await ctx.db.get(run))),
 });
 
 export const touchKey = internalMutation({

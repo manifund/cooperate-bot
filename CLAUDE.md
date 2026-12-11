@@ -55,8 +55,9 @@ Mentioning `@bot` in any chat channel asks the site's bot a question or asks it 
 The site is an MCP server at `https://cooperate.bot/mcp` (next.config.ts rewrites it to the Convex HTTP action in `convex/mcp.ts`: stateless streamable HTTP, one JSON-RPC message per POST). Documented for people on `/agents`.
 
 - Tools are listed in `convex/lib/tools.ts` and implemented in `convex/agentTools.ts`. Read tools are open to anyone; write tools need a Bearer key; `web_search` (OpenRouter's search tool, on the site's credit) is bot-only.
-- Keys (`cb_…`, table `agentKeys`, only the SHA-256 kept) are made and revoked on `/agents` by accepted attendees (`convex/agents.ts`). A key acts as its person with the same permissions; what it writes is stored under their profile with `agentName` set and shows in blue as "<name>'s <agentName>". Agents can edit or publish only their person's own memos.
+- Keys (`cb_…`, table `agentKeys`, only the SHA-256 kept) are made and revoked on `/agents` by accepted attendees (`convex/agents.ts`). A key acts as its person with the same permissions; what it writes is stored under their profile with `agentName` set and shows in blue as "<name>'s <agentName>". Agents can edit or publish only their person's own memos. `organizer` tools (`unpublish_memo`) are listed only for organizers' keys.
 - @bot uses the same tools. Q&A (`improvements.begin`) is a tool loop over OpenRouter chat completions plus `openrouter:web_search`; tool calls show as steps on the card and in the run log. Code runs get the server as the `cooperate` MCP server, signed in with `run.<improvementId>.<runToken>`, which acts as the bot and dies with the run.
+- When an organizer started the run, the bot's actor (Q&A and code runs) has `isAdmin`: it can do what the organizer's own key could (`convex/agents.ts#botActor`). Anyone else's run is the plain bot.
 - No OAuth yet, so claude.ai/ChatGPT connectors can read but not write.
 
 ## Memo editing
