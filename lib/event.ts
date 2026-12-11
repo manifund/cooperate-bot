@@ -13,14 +13,13 @@ export type PinnedSession = {
 };
 
 const sessions: PinnedSession[] = [
-  { time: "2:00", room: "Room A", memo: "agentic-wallets" },
   {
     time: "2:00",
     memo: "peter-salibs-session",
     leaders: ["Peter Salib"],
     remote: "https://meet.google.com/frb-edky-zsd",
   },
-  { time: "2:00", room: "Room C", memo: "open-questions-in-deals-with-ai" },
+  { time: "2:00", room: "Room A", memo: "open-questions-in-deals-with-ai" },
   {
     time: "3:00",
     memo: "rachel-shus-session",
