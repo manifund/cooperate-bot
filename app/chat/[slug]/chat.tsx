@@ -48,11 +48,23 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { usePresence, type PresenceRow } from "@/lib/presence";
 import { useMarkSeen } from "@/components/notifications";
+import { ActivityFeed } from "@/components/activity-feed";
 
 type Message = NonNullable<FunctionReturnType<typeof api.chat.messages>>["messages"][number];
 type Presence = ReturnType<typeof usePresence>;
 
 const mentionsBot = (text: string) => /(^|[^\w@])@bot\b/i.test(text);
+
+// #activity isn't a stored channel: it shows memo comments from across the site, read-only
+// (components/activity-feed.tsx). It sits second in the channel list.
+const ACTIVITY = {
+  slug: "activity",
+  name: "activity",
+  description: "Comments on memos, as they happen. Reply on the memo.",
+};
+type ChannelLink = { slug: string; name: string };
+const withActivity = (channels?: Doc<"channels">[]): ChannelLink[] | undefined =>
+  channels && [...channels.slice(0, 1), ACTIVITY, ...channels.slice(1)];
 
 // Who and what can be @- or #-mentioned, and who's reading, for the composer and message rows.
 type Suggestion = { key: string; label: string; insert: string; hint?: string; image?: string };
@@ -122,8 +134,10 @@ export function useMentionData(
 // and an open thread on the right. On phones each of those is its own screen.
 export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
   const channels = useQuery(api.chat.channels);
-  const data = useQuery(api.chat.messages, { slug });
+  const activity = slug === ACTIVITY.slug;
+  const data = useQuery(api.chat.messages, activity ? "skip" : { slug });
   const me = useQuery(api.profiles.me);
+  const links = withActivity(channels);
   const threadHref = (id: string) => `/chat/${slug}/${id}`;
   const canPost = !!me?.canParticipate;
   const signedIn = !!me;
@@ -142,8 +156,8 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
         <aside className="border-line bg-surface-2 hidden min-h-0 flex-col overflow-y-auto border-r px-3 py-5 md:flex">
           <h2 className="text-muted px-2.5 text-sm font-medium">Channels</h2>
           <ul className="mt-2 space-y-0.5">
-            {channels?.map((c) => (
-              <li key={c._id}>
+            {links?.map((c) => (
+              <li key={c.slug}>
                 <Link
                   href={`/chat/${c.slug}`}
                   aria-current={c.slug === slug ? "page" : undefined}
@@ -167,8 +181,29 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
           </Link>
         </aside>
 
-        <section className={`min-h-0 flex-col ${threadId ? "hidden lg:flex" : "flex"}`}>
-          {data === null ? (
+        <section
+          className={`min-h-0 flex-col ${threadId && !activity ? "hidden lg:flex" : "flex"}`}
+        >
+          {activity ? (
+            <>
+              <header className="border-line border-b">
+                <div className="hidden items-baseline gap-3 px-6 py-3.5 md:flex">
+                  <h1 className="shrink-0 text-lg font-semibold">
+                    <span aria-hidden className="text-muted font-normal">
+                      #{" "}
+                    </span>
+                    {ACTIVITY.name}
+                  </h1>
+                  <p className="text-muted min-w-0 truncate text-sm">{ACTIVITY.description}</p>
+                  <div className="ml-auto shrink-0 self-center">
+                    <HereNow crowd={presence.crowd} size={22} />
+                  </div>
+                </div>
+                <ChannelTabs channels={links} slug={slug} />
+              </header>
+              <ActivityFeed />
+            </>
+          ) : data === null ? (
             <Empty>
               There’s no #{slug} channel.{" "}
               <Link href="/chat/general" className="underline">
@@ -190,7 +225,7 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
                     <HereNow crowd={presence.crowd} size={22} />
                   </div>
                 </div>
-                <ChannelTabs channels={channels} slug={slug} />
+                <ChannelTabs channels={links} slug={slug} />
               </header>
               <Scroller>
                 {data && data.messages.length === 0 && (
@@ -234,7 +269,7 @@ export function Chat({ slug, threadId }: { slug: string; threadId?: string }) {
 }
 
 // Phones have no sidebar, so channels sit in a row under the channel name.
-function ChannelTabs({ channels, slug }: { channels?: Doc<"channels">[]; slug: string }) {
+function ChannelTabs({ channels, slug }: { channels?: ChannelLink[]; slug: string }) {
   return (
     <nav
       aria-label="Channels"
@@ -242,7 +277,7 @@ function ChannelTabs({ channels, slug }: { channels?: Doc<"channels">[]; slug: s
     >
       {channels?.map((c) => (
         <Link
-          key={c._id}
+          key={c.slug}
           href={`/chat/${c.slug}`}
           aria-current={c.slug === slug ? "page" : undefined}
           className="border-line aria-[current=page]:bg-ink aria-[current=page]:border-ink shrink-0 rounded-full border px-3 py-1 text-sm no-underline aria-[current=page]:text-white"
@@ -503,7 +538,7 @@ function MessageImages({ urls }: { urls: string[] }) {
   );
 }
 
-function DayDivider({ time }: { time: number }) {
+export function DayDivider({ time }: { time: number }) {
   return (
     <div className="flex items-center gap-3 px-3 pt-5 pb-1" role="separator">
       <span className="bg-line h-px flex-1" />
@@ -1167,7 +1202,7 @@ function ThreadIcon() {
   );
 }
 
-const dayKey = (t: number) => new Date(t).toDateString();
+export const dayKey = (t: number) => new Date(t).toDateString();
 
 function dayLabel(t: number) {
   const today = new Date();
@@ -1177,5 +1212,5 @@ function dayLabel(t: number) {
   return new Date(t).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
 }
 
-const clock = (t: number) =>
+export const clock = (t: number) =>
   new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
