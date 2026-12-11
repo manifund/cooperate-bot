@@ -268,6 +268,31 @@ export default defineSchema({
     .index("by_room", ["room", "lastSeen"])
     .index("by_seen", ["lastSeen"]),
 
+  // One row per person per conversation they're in (a chat thread, or a memo comment
+  // discussion), updated in place as it gets new activity. The row is also the subscription.
+  // See convex/notifications.ts.
+  notifications: defineTable({
+    profileId: v.id("profiles"),
+    kind: v.union(v.literal("thread"), v.literal("discussion")),
+    targetId: v.string(), // the thread's first message, or the discussion's first comment
+    memoId: v.optional(v.id("memos")),
+    href: v.string(),
+    where: v.string(), // "#general", or the memo's title
+    quote: v.optional(v.string()), // the memo passage a discussion is on
+    level: v.union(v.literal("ping"), v.literal("inbox")),
+    reason: v.string(), // the strongest since it was last read: mention, reply, bot, new, active
+    actorIds: v.array(v.id("profiles")), // the latest few, newest first
+    agentName: v.optional(v.string()), // the latest item came from the actor's agent
+    count: v.number(), // unread items; 0 = read
+    snippet: v.string(),
+    latestAt: v.number(),
+    readAt: v.optional(v.number()),
+    lastActiveAt: v.optional(v.number()), // they last posted in it or looked at it
+  })
+    .index("by_profile_target", ["profileId", "targetId"])
+    .index("by_profile_latest", ["profileId", "latestAt"])
+    .index("by_target", ["targetId"]),
+
   // What each run did, step by step, for /improvements/<number>.
   improvementLogs: defineTable({
     improvementId: v.id("improvements"),

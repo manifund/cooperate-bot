@@ -37,6 +37,7 @@ import { appendLogs } from "./lib/improveLogs";
 import { callTool, stepFor, toolsFor } from "./lib/tools";
 import { publicProfile } from "./lib/profiles";
 import { requireAdmin } from "./lib/viewer";
+import { notifyBotDone } from "./notifications";
 
 const DAY = 24 * 60 * 60 * 1000;
 // Public links always point at the live site: SITE_URL on the shared deployment can be localhost.
@@ -679,12 +680,22 @@ async function endRun(
   });
   if (r.finishedAt) return;
   const after = { ...r, ...patch };
+  if (after.status !== "superseded") await notifyBotDone(ctx, after, botDoneText(after));
   await appendLogs(ctx, r._id, [
     {
       kind: after.status === "failed" ? "error" : "info",
       text: `Run ended: ${after.status}${after.error ? `. ${after.error}` : ""}`,
     },
   ]);
+}
+
+// What the requester's notification says when a run ends.
+function botDoneText(r: Doc<"improvements">) {
+  if (r.status === "failed") return `Couldn't finish: ${r.error ?? r.request}`;
+  if (r.status === "merged") return `Merged: ${r.title ?? r.request}`;
+  if (r.status === "closed") return `Closed: ${r.title ?? r.request}`;
+  if (r.status === "pr") return `Opened a PR: ${r.title ?? r.request}`;
+  return r.summary ?? r.title ?? r.request;
 }
 
 export async function failRun(ctx: MutationCtx, r: Doc<"improvements">, error: string) {

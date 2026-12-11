@@ -8,6 +8,7 @@ import { api } from "@/convex/_generated/api";
 import { authClient } from "@/lib/auth-client";
 import { openPalette, SearchIcon, useModKey } from "./command-palette";
 import { Logo } from "./logo";
+import { Bell } from "./notifications";
 
 const NAV = [
   { href: "/memos", label: "Memos" },
@@ -71,6 +72,7 @@ export function TopBar() {
           )}
         </nav>
         <div className="order-2 flex items-center gap-x-5 text-[15px] font-medium whitespace-nowrap sm:order-3">
+          {me?.profile && <Bell />}
           <button
             type="button"
             onClick={openPalette}

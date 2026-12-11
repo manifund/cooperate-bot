@@ -47,6 +47,7 @@ import { imageFiles, uploadError, useUploadImage, type Uploaded } from "@/lib/up
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { usePresence, type PresenceRow } from "@/lib/presence";
+import { useMarkSeen } from "@/components/notifications";
 
 type Message = NonNullable<FunctionReturnType<typeof api.chat.messages>>["messages"][number];
 type Presence = ReturnType<typeof usePresence>;
@@ -530,6 +531,7 @@ function Thread({
   const data = useQuery(api.chat.thread, { id });
   const replies = data?.replies.length ?? 0;
   const router = useRouter();
+  useMarkSeen((n) => n.targetId === id);
   // Escape closes the thread, unless something else (like the suggestion menu) used it.
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {

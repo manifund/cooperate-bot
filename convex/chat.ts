@@ -9,6 +9,7 @@ import { requireOwnUploads } from "./files";
 import { checkEmoji } from "./lib/reacts";
 import { internal } from "./_generated/api";
 import { startFromMessage } from "./improvements";
+import { notifyChat } from "./notifications";
 
 export const channels = query({
   args: {},
@@ -156,6 +157,8 @@ export async function sendMessage(
     ...(images?.length ? { images } : {}),
     ...(agentName ? { agentName } : {}),
   });
+  const message = await ctx.db.get(messageId);
+  if (message) await notifyChat(ctx, message, me);
   // The bot doesn't answer itself.
   if (mentionsBot(text) && !me.bot)
     await startFromMessage(ctx, {

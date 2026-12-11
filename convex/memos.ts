@@ -6,6 +6,7 @@ import { loadProfiles, type PublicProfile } from "./lib/profiles";
 import { getViewer, isAdminEmail, requireParticipant } from "./lib/viewer";
 import { isSitePage } from "../lib/memo-path";
 import { checkMemoReact } from "./lib/reacts";
+import { clearTarget, notifyComment } from "./notifications";
 
 export const EMPTY_DOC = JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] });
 
@@ -361,7 +362,7 @@ export async function addComment(
     if (!parent || parent.memoId !== args.memoId) throw new ConvexError("Comment not found.");
     anchorId = parent.anchorId; // replies stay in their thread
   }
-  return await ctx.db.insert("memoComments", {
+  const id = await ctx.db.insert("memoComments", {
     memoId: args.memoId,
     authorId,
     body,
@@ -370,6 +371,9 @@ export async function addComment(
     parentId: args.parentId,
     ...(agentName ? { agentName } : {}),
   });
+  const comment = await ctx.db.get(id);
+  if (comment) await notifyComment(ctx, comment, agentName);
+  return id;
 }
 
 export const setResolved = mutation({
@@ -377,6 +381,7 @@ export const setResolved = mutation({
   handler: async (ctx, { id, resolved }) => {
     await requireParticipant(ctx);
     await ctx.db.patch(id, { resolved });
+    if (resolved) await clearTarget(ctx, id);
   },
 });
 

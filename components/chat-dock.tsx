@@ -17,6 +17,7 @@ import {
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { usePresence } from "@/lib/presence";
+import { useMarkSeen } from "@/components/notifications";
 
 // The bubble opens #general until you pick
 // another channel; the pick and when you last read each channel are kept in localStorage.
@@ -313,6 +314,7 @@ function DockThread({
 }) {
   const data = useQuery(api.chat.thread, { id });
   const replies = data?.replies.length ?? 0;
+  useMarkSeen((n) => n.targetId === id);
   return (
     <>
       <Scroller>
