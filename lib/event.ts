@@ -26,6 +26,7 @@ const sessions: PinnedSession[] = [
     leaders: ["Rachel Shu"],
     remote: "https://meet.google.com/cmh-ajtp-yve",
   },
+  { time: "4:00", room: "Room A", memo: "public-letter-for-ai-rights" },
   { time: "5:00", room: "Room A", memo: "funding-and-fieldbuilding" },
 ];
 
