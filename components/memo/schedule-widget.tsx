@@ -35,6 +35,8 @@ const ROOM_STYLES = [
   { tint: "bg-[#fbf5e8]", dot: "bg-[#c39a45]" },
   { tint: "bg-[#f4f1f8]", dot: "bg-[#8f7bb0]" },
 ];
+// A session for everyone, across all rooms.
+const WHOLE_STYLE = { tint: "bg-[#f3f1ec]", dot: "bg-[#8a8577]" };
 const roomStyle = (i: number) => ROOM_STYLES[i % ROOM_STYLES.length];
 
 export function SessionGrid() {
@@ -69,11 +71,13 @@ export function SessionGrid() {
             <div key={r.time} className={`grid grid-cols-1 gap-2 ${cols}`}>
               <div className="flex items-baseline gap-2 px-1 pt-3 sm:flex-col sm:gap-0.5">
                 <span className="font-mono text-[15px] font-medium">{r.time}</span>
-                <span className="text-muted font-mono text-[11px]">{event.sessionLength}</span>
+                {!r.whole && (
+                  <span className="text-muted font-mono text-[11px]">{event.sessionLength}</span>
+                )}
               </div>
               {r.slots.map((s, i) =>
                 s.memo ? (
-                  <SessionCard key={s.room} slot={s} index={i} />
+                  <SessionCard key={s.room} slot={s} index={i} whole={r.whole} />
                 ) : (
                   <Link
                     key={s.room}
@@ -112,10 +116,18 @@ export function SessionGrid() {
 }
 
 // A filled slot. The whole card opens the memo; a remote session's Meet link sits on top.
-function SessionCard({ slot: s, index: i }: { slot: Slot<ScheduleMemo>; index: number }) {
+function SessionCard({
+  slot: s,
+  index: i,
+  whole,
+}: {
+  slot: Slot<ScheduleMemo>;
+  index: number;
+  whole?: boolean;
+}) {
   return (
     <div
-      className={`group relative flex min-h-[92px] flex-col justify-between gap-3 rounded-xl p-3.5 transition hover:-translate-y-px hover:shadow-[0_2px_10px_rgba(0,0,0,0.06)] ${roomStyle(i).tint}`}
+      className={`group relative flex min-h-[92px] flex-col justify-between gap-3 rounded-xl p-3.5 transition hover:-translate-y-px hover:shadow-[0_2px_10px_rgba(0,0,0,0.06)] ${whole ? `${WHOLE_STYLE.tint} sm:[grid-column:2/-1]` : roomStyle(i).tint}`}
     >
       <div className="flex flex-col gap-1">
         <Link
@@ -142,7 +154,7 @@ function SessionCard({ slot: s, index: i }: { slot: Slot<ScheduleMemo>; index: n
           </a>
         )}
         <span className="text-muted flex items-center gap-1.5 font-mono text-[11px] sm:hidden">
-          <span className={`size-1.5 rounded-full ${roomStyle(i).dot}`} />
+          <span className={`size-1.5 rounded-full ${whole ? WHOLE_STYLE.dot : roomStyle(i).dot}`} />
           {s.room}
         </span>
       </div>

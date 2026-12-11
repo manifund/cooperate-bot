@@ -28,7 +28,11 @@ export type Slot<M extends ScheduleMemo> = {
   // A video call link for remote sessions.
   remote?: string;
 };
-export type Row<M extends ScheduleMemo> = { time: string; slots: Slot<M>[] };
+// whole: one session for everyone (outside memo-session hours), across every room.
+export type Row<M extends ScheduleMemo> = { time: string; slots: Slot<M>[]; whole?: boolean };
+
+const isWhole = (s: PinnedSession) => !(event.sessionTimes as readonly string[]).includes(s.time);
+const hour = (t: string) => parseInt(t, 10) + parseInt(t.split(":")[1] ?? "0", 10) / 60;
 
 const roomOf = (s: PinnedSession) => (s.remote ? event.remoteRoom : (s.room ?? event.rooms[0]));
 
@@ -49,9 +53,12 @@ export function slotMemos<M extends ScheduleMemo>(memos: M[]) {
   const pinned = new Map<string, { memo: M; session: PinnedSession }>();
   for (const s of event.sessions) {
     const m = bySlug.get(s.memo);
-    if (m) pinned.set(`${s.time}|${roomOf(s)}`, { memo: m, session: s });
+    if (m && !isWhole(s)) pinned.set(`${s.time}|${roomOf(s)}`, { memo: m, session: s });
   }
-  const placed = new Set([...pinned.values()].map((p) => p.memo));
+  const placed = new Set([
+    ...[...pinned.values()].map((p) => p.memo),
+    ...event.sessions.filter(isWhole).flatMap((s) => bySlug.get(s.memo) ?? []),
+  ]);
   const queue = candidates.filter((m) => !placed.has(m));
 
   const rows: Row<M>[] = event.sessionTimes.map((time) => ({
@@ -72,6 +79,24 @@ export function slotMemos<M extends ScheduleMemo>(memos: M[]) {
       slot.memo = queue.shift()!;
       slot.leaders = leadersOf(slot.memo);
     }
+  for (const s of event.sessions.filter(isWhole)) {
+    const memo = bySlug.get(s.memo);
+    if (!memo) continue;
+    rows.push({
+      time: s.time,
+      whole: true,
+      slots: [
+        {
+          time: s.time,
+          room: s.room ?? "Everyone",
+          memo,
+          leaders: s.leaders ?? leadersOf(memo),
+          remote: s.remote,
+        },
+      ],
+    });
+  }
+  rows.sort((a, b) => hour(a.time) - hour(b.time));
   return { rows, waiting: queue };
 }
 

@@ -2,6 +2,7 @@
 // workshop or memo session by editing this file (and convex/seed.ts).
 
 // A session pinned to a slot. Remote ones (a video call link) always go in event.remoteRoom.
+// A time outside sessionTimes is for everyone: its own full-width row, no room.
 // leaders names who runs it when they aren't credited on the memo (e.g. no account yet).
 export type PinnedSession = {
   time: string;
@@ -26,8 +27,12 @@ const sessions: PinnedSession[] = [
     leaders: ["Rachel Shu"],
     remote: "https://meet.google.com/cmh-ajtp-yve",
   },
+  { time: "3:00", room: "Room C", memo: "making-credible-deals-with-ai" },
   { time: "4:00", room: "Room A", memo: "public-letter-for-ai-rights" },
+  { time: "4:00", room: "Room B", memo: "what-we-promise-ai-now-has-to-hold-after-it-outgrows-us" },
   { time: "5:00", room: "Room A", memo: "funding-and-fieldbuilding" },
+  // Outside the memo-session hours: gets a row of its own, for everyone.
+  { time: "7:00", memo: "lightning-talks" },
 ];
 
 export const event = {
