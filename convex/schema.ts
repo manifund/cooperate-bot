@@ -82,6 +82,9 @@ export default defineSchema({
     // Organizer outreach, for /admin: when the invite email went out, and the last nudge.
     invitedAt: v.optional(v.number()),
     repingedAt: v.optional(v.number()),
+    // An answer they gave an organizer directly (e.g. by email), for people who never RSVP'd
+    // on the site. Their own RSVP on their profile wins.
+    attending: v.optional(attending),
   }).index("by_email", ["email"]),
 
   // A memo is a Tiptap document anyone accepted can edit, like a shared doc.
