@@ -28,6 +28,18 @@ import {
   type Editor,
 } from "@/components/chat-editor";
 import { ChatText, mentionPattern, mentions } from "@/components/chat-text";
+import {
+  BoldIcon,
+  BulletListIcon,
+  CodeIcon,
+  ImageIcon,
+  ItalicIcon,
+  LinkIcon,
+  NumberedListIcon,
+  QuoteIcon,
+  StrikeIcon,
+  ToolButton,
+} from "@/components/format-icons";
 import { Logo } from "@/components/logo";
 import { EmojiPicker, ReactionChips, SmileyPlus } from "@/components/reactions";
 import { api } from "@/convex/_generated/api";
@@ -850,17 +862,13 @@ export function Composer({
   }
 
   const tool = (label: string, isActive: boolean, run: (ed: Editor) => void, icon: ReactNode) => (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-pressed={isActive}
-      onMouseDown={(e) => e.preventDefault()}
+    <ToolButton
+      label={label}
+      active={isActive}
       onClick={() => editor.current && run(editor.current)}
-      className="text-muted hover:text-ink hover:bg-surface aria-pressed:bg-surface aria-pressed:text-ink flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm"
     >
       {icon}
-    </button>
+    </ToolButton>
   );
 
   return (
@@ -1009,26 +1017,7 @@ export function Composer({
             title="Attach images (or paste or drop them here)"
             className="text-muted hover:text-ink hover:bg-surface flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
           >
-            <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden>
-              <rect
-                x="2.75"
-                y="3.75"
-                width="14.5"
-                height="12.5"
-                rx="2"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-              />
-              <circle cx="7.25" cy="8" r="1.5" fill="currentColor" />
-              <path
-                d="m3.5 14.5 4.25-4 3 2.75 2.5-2.25 3.5 3.25"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <ImageIcon />
           </button>
           <input
             ref={picker}
@@ -1047,68 +1036,39 @@ export function Composer({
             "Bold (⌘B)",
             !!marks.bold,
             (e) => e.chain().focus().toggleBold().run(),
-            <span className="font-bold">B</span>,
+            <BoldIcon />,
           )}
           {tool(
             "Italic (⌘I)",
             !!marks.italic,
             (e) => e.chain().focus().toggleItalic().run(),
-            <span className="font-serif text-[15px] italic">I</span>,
+            <ItalicIcon />,
           )}
           {tool(
             "Strikethrough",
             !!marks.strike,
             (e) => e.chain().focus().toggleStrike().run(),
-            <span className="line-through">S</span>,
+            <StrikeIcon />,
           )}
-          {tool(
-            "Link (⌘K)",
-            !!marks.link,
-            toggleLink,
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-              <path
-                d="M6.75 9.25a2.75 2.75 0 0 0 3.9 0l2-2a2.75 2.75 0 0 0-3.9-3.9l-.5.5M9.25 6.75a2.75 2.75 0 0 0-3.9 0l-2 2a2.75 2.75 0 0 0 3.9 3.9l.5-.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>,
-          )}
+          {tool("Link (⌘K)", !!marks.link, toggleLink, <LinkIcon />)}
           {tool(
             "Bulleted list",
             !!marks.bulletList,
             (e) => e.chain().focus().toggleBulletList().run(),
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-              <circle cx="3" cy="4" r="1.1" fill="currentColor" />
-              <circle cx="3" cy="8" r="1.1" fill="currentColor" />
-              <circle cx="3" cy="12" r="1.1" fill="currentColor" />
-              <path d="M6 4h8M6 8h8M6 12h8" stroke="currentColor" strokeWidth="1.5" />
-            </svg>,
+            <BulletListIcon />,
           )}
           {tool(
             "Numbered list",
             !!marks.orderedList,
             (e) => e.chain().focus().toggleOrderedList().run(),
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-              <text x="0.5" y="6" fontSize="5.5" fontFamily="inherit" fill="currentColor">
-                1
-              </text>
-              <text x="0.5" y="13.5" fontSize="5.5" fontFamily="inherit" fill="currentColor">
-                2
-              </text>
-              <path d="M6 4h8M6 11.5h8" stroke="currentColor" strokeWidth="1.5" />
-            </svg>,
+            <NumberedListIcon />,
           )}
           <span className="hidden sm:contents">
             {tool(
               "Quote",
               !!marks.blockquote,
               (e) => e.chain().focus().toggleBlockquote().run(),
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-                <path d="M3 3v10" stroke="currentColor" strokeWidth="2" />
-                <path d="M6.5 5h7M6.5 8h7M6.5 11h5" stroke="currentColor" strokeWidth="1.5" />
-              </svg>,
+              <QuoteIcon />,
             )}
             {tool(
               "Code (⌘E)",
@@ -1117,16 +1077,7 @@ export function Composer({
                 e.state.selection.empty && !e.isActive("code")
                   ? e.chain().focus().toggleCodeBlock().run()
                   : e.chain().focus().toggleCode().run(),
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-                <path
-                  d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>,
+              <CodeIcon />,
             )}
           </span>
           <button
