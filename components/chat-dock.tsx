@@ -18,9 +18,9 @@ import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { usePresence } from "@/lib/presence";
 
-// The bubble opens #site, where questions, bugs and requests for the site go, until you pick
+// The bubble opens #general until you pick
 // another channel; the pick and when you last read each channel are kept in localStorage.
-const DEFAULT = "site";
+const DEFAULT = "general";
 const CHANNEL_KEY = "chat-dock-channel";
 const seenKey = (slug: string) => `chat-dock-seen:${slug}`;
 const CHANGED = "chat-dock-change";

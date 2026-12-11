@@ -10,14 +10,14 @@ import { event } from "../lib/event";
 
 const CHANNELS = [
   {
-    slug: "site",
-    name: "site",
-    description: "@bot listens for feature requests and bugfixes here",
-  },
-  {
     slug: "general",
     name: "general",
     description: "Ideas, intros, and anything about cooperation between humans and AIs.",
+  },
+  {
+    slug: "site",
+    name: "site",
+    description: "@bot listens for feature requests and bugfixes here",
   },
   {
     slug: "logistics",
