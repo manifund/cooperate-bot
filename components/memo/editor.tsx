@@ -14,6 +14,7 @@ import type { Cursor } from "@/lib/presence";
 import { imageFiles, uploadError, useUploadImage } from "@/lib/upload-image";
 import { CommentMark } from "./comment-mark";
 import { JoinLists } from "./join-lists";
+import { LinkHover } from "./link-hover";
 import { ScheduleWidget, SessionGrid } from "./schedule-widget";
 import { PresenceCursors, setRemoteCursors, type RemoteCursor } from "./presence-cursors";
 
@@ -88,7 +89,7 @@ function Body({
   const editor = useEditor({
     immediatelyRender: false,
     editable,
-    extensions: [...memoExtensions(editable), PresenceCursors, ...(sync ? [sync] : [])],
+    extensions: [...memoExtensions(), PresenceCursors, ...(sync ? [sync] : [])],
     content,
     editorProps: {
       handlePaste: (view, event) => {
@@ -218,15 +219,17 @@ function Body({
       }}
     >
       {editor ? <EditorContent editor={editor} /> : <StaticBody content={content} />}
+      {editor && <LinkHover editor={editor} wrapper={wrapper} />}
     </div>
   );
 }
 
-function memoExtensions(editable: boolean) {
+function memoExtensions() {
   return [
     // No trailing node: it would have every reader append a paragraph as their own edit.
     StarterKit.configure({
-      link: { openOnClick: !editable, autolink: true },
+      // Links open on click even while editing; hovering one offers edit and unlink (link-hover.tsx).
+      link: { openOnClick: true, autolink: true },
       trailingNode: false,
     }),
     Placeholder.configure({ placeholder: "Start writing your memo…" }),
@@ -245,7 +248,7 @@ function StaticBody({ content }: { content: Content }) {
     <div>
       <div className="tiptap ProseMirror" translate="no">
         {renderToReactElement({
-          extensions: memoExtensions(false),
+          extensions: memoExtensions(),
           content: content as JSONContent,
           options: {
             nodeMapping: {
