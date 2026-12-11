@@ -16,7 +16,6 @@ import type { Comment } from "./comments";
 import { MemoEditor, type SaveStatus, type Selection } from "./editor";
 import { MemoSidebar, memoLabel } from "./memo-sidebar";
 import type { RemoteCursor } from "./presence-cursors";
-import { ReactChips } from "./reactions";
 import { AuthorNames, AuthorsEditor, ClaimMemo, authorsOf } from "./authors";
 import { AgentTab, CommentsList, SidePanelTabs } from "./side-panel";
 
@@ -186,15 +185,6 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
     </div>
   );
 
-  const reacts = (
-    <ReactChips
-      memoId={memo._id}
-      reactions={reactions.filter((r) => !r.commentId)}
-      myProfileId={myProfileId}
-      canReact={canParticipate}
-    />
-  );
-
   const commentsList = (only: "inline" | "general") => (
     <CommentsList
       only={only}
@@ -290,13 +280,9 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
               canParticipate={canParticipate}
             />
             <div className="mt-8">{editorEl}</div>
-            <div className="mt-10">{reacts}</div>
             <PublicNote />
             {(canParticipate || threads.some((t) => !t.anchorId)) && (
               <section aria-label="Comments on the whole memo" className="mt-10">
-                <p className="text-muted mb-3 font-mono text-xs tracking-[0.06em] uppercase">
-                  On the whole memo
-                </p>
                 {commentsList("general")}
               </section>
             )}
