@@ -32,7 +32,7 @@ export function LinkHover({
     const onOver = (e: MouseEvent) => {
       if (!editor.isEditable || editingRef.current) return;
       const a = (e.target as HTMLElement).closest?.("a[href]");
-      if (!(a instanceof HTMLAnchorElement) || !wrapper.current) return;
+      if (!(a instanceof HTMLAnchorElement) || !wrapper.current || !isMemoText(a)) return;
       cancelHide();
       // A link that wraps has a box per line; sit under the one the pointer is on.
       const rects = Array.from(a.getClientRects());
@@ -175,6 +175,11 @@ export function LinkHover({
       )}
     </div>
   );
+}
+
+// Links in the memo's own text, not ones inside a widget like the schedule.
+export function isMemoText(a: Element) {
+  return !a.closest('[contenteditable="false"]');
 }
 
 function normalize(href: string) {

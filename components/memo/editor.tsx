@@ -14,7 +14,7 @@ import type { Cursor } from "@/lib/presence";
 import { imageFiles, uploadError, useUploadImage } from "@/lib/upload-image";
 import { CommentMark } from "./comment-mark";
 import { JoinLists } from "./join-lists";
-import { LinkHover } from "./link-hover";
+import { isMemoText, LinkHover } from "./link-hover";
 import { ScheduleWidget, SessionGrid } from "./schedule-widget";
 import { PresenceCursors, setRemoteCursors, type RemoteCursor } from "./presence-cursors";
 
@@ -92,6 +92,12 @@ function Body({
     extensions: [...memoExtensions(), PresenceCursors, ...(sync ? [sync] : [])],
     content,
     editorProps: {
+      handleClick: (view, _pos, event) => {
+        const a = (event.target as HTMLElement).closest("a[href]");
+        if (!view.editable || event.button !== 0 || !a || !isMemoText(a)) return false;
+        window.open((a as HTMLAnchorElement).href, "_blank", "noopener");
+        return true;
+      },
       handlePaste: (view, event) => {
         const files = imageFiles(event.clipboardData);
         if (!view.editable || !files.length) return false;
@@ -228,8 +234,9 @@ function memoExtensions() {
   return [
     // No trailing node: it would have every reader append a paragraph as their own edit.
     StarterKit.configure({
-      // Links open on click even while editing; hovering one offers edit and unlink (link-hover.tsx).
-      link: { openOnClick: true, autolink: true },
+      // Links in the text open on click even while editing (handleClick below); hovering one
+      // offers edit and unlink (link-hover.tsx).
+      link: { openOnClick: false, autolink: true },
       trailingNode: false,
     }),
     Placeholder.configure({ placeholder: "Start writing your memo…" }),
