@@ -18,8 +18,8 @@ export type Tool = {
   description: string;
   inputSchema: Schema;
   // read: anyone. write: agent keys of accepted attendees, and @bot. bot: @bot only (it spends
-  // the site's OpenRouter credit).
-  access: "read" | "write" | "bot";
+  // the site's OpenRouter credit). organizer: organizers' keys, and @bot on an organizer's run.
+  access: "read" | "write" | "bot" | "organizer";
   run: (ctx: ActionCtx, actor: Actor | null, args: Record<string, unknown>) => Promise<string>;
 };
 
@@ -263,6 +263,15 @@ export const TOOLS: Tool[] = [
       ctx.runMutation(internal.agentTools.publishMemo, { actor, slug: need(a, "slug") }),
   },
   {
+    name: "unpublish_memo",
+    description:
+      "Turn a published memo back into a draft: it leaves /memos and the schedule, and only its authors see it. Organizers only.",
+    inputSchema: obj({ slug: str("The memo's slug.") }, ["slug"]),
+    access: "organizer",
+    run: (ctx, actor, a) =>
+      ctx.runMutation(internal.agentTools.unpublishMemo, { actor, slug: need(a, "slug") }),
+  },
+  {
     name: "set_memo_authors",
     description:
       "Set who's credited as a memo's authors, by name (accepted attendees; see list_people). Authors can publish, rename and delete it. Organizers can set anyone; an author can add people and take themselves off. A memo the bot holds (a stub, or one drafted for someone) can be handed to the person it's for: when you draft a memo for someone, make them its author.",
@@ -297,7 +306,10 @@ export const TOOLS: Tool[] = [
 export function toolsFor(actor: Actor | null) {
   return TOOLS.filter(
     (t) =>
-      t.access === "read" || (t.access === "write" && actor) || (t.access === "bot" && actor?.bot),
+      t.access === "read" ||
+      (t.access === "write" && actor) ||
+      (t.access === "bot" && actor?.bot) ||
+      (t.access === "organizer" && actor?.isAdmin),
   );
 }
 
@@ -349,6 +361,8 @@ export function stepFor(name: string, args: Record<string, unknown>) {
       return `Commenting on ${a("slug")}`;
     case "create_memo":
       return `Drafting the memo “${a("title")}”`;
+    case "unpublish_memo":
+      return `Unpublishing ${a("slug")}`;
     case "set_memo_authors":
       return `Changing who wrote ${a("slug")}`;
     case "update_memo":

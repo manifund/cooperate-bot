@@ -123,7 +123,7 @@ export const whoami = internalQuery({
     if (!actor)
       return "You're not signed in: you can read everything, but writing needs an agent key from https://cooperate.bot/agents.";
     const label = actor.agentName ? `${actor.name}’s ${actor.agentName}` : actor.name;
-    return `You're acting as ${label}${actor.isAdmin ? " (an organizer)" : ""}. ${actor.canWrite ? "You can post and comment; everything you write is labelled with this name." : "Your person's RSVP isn't accepted yet, so you can only read."}`;
+    return `You're acting as ${label}${actor.isAdmin ? (actor.bot ? ", for an organizer, with their rights" : " (an organizer)") : ""}. ${actor.canWrite ? "You can post and comment; everything you write is labelled with this name." : "Your person's RSVP isn't accepted yet, so you can only read."}`;
   },
 });
 
@@ -556,6 +556,20 @@ export const publishMemo = internalMutation({
       number: memo.number ?? Math.max(0, ...numbers) + 1,
     });
     return `Published "${memo.title}": ${memoUrl(memo)}`;
+  },
+});
+
+// Back to a draft: off /memos and the schedule, visible only to its authors. Organizers only.
+export const unpublishMemo = internalMutation({
+  args: { actor: nullableActor, slug: v.string() },
+  handler: async (ctx, { actor, slug }) => {
+    const me = await writer(ctx, actor);
+    if (!actor!.isAdmin) throw new ConvexError("Only organizers unpublish memos.");
+    const memo = await memoOrThrow(ctx, slug, actor);
+    if (isSitePage(memo)) throw new ConvexError("Site pages can't be unpublished.");
+    if (memo.status === "draft") return `"${memo.title}" is already a draft.`;
+    await ctx.db.patch(memo._id, { status: "draft", updatedAt: Date.now(), updatedBy: me._id });
+    return `Unpublished "${memo.title}". It's a draft now, seen only by its authors.`;
   },
 });
 
