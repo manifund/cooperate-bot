@@ -5,6 +5,7 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useSeededQuery } from "@/lib/seeded-query";
 import { memoPath } from "@/lib/memo-path";
+import { slotMemos } from "@/lib/schedule";
 
 type Row = NonNullable<ReturnType<typeof useQuery<typeof api.memos.list>>>[number];
 
@@ -21,7 +22,13 @@ const label = "mb-2.5 font-mono text-xs tracking-[0.06em] text-muted uppercase";
 export function MemoSidebar({ current, variant }: { current?: string; variant: "home" | "doc" }) {
   const memos = useSeededQuery(api.memos.list);
   const drafts = memos?.filter((m) => m.draft) ?? [];
-  const published = memos?.filter((m) => !m.draft) ?? [];
+  // Site pages first, then sessions in schedule order (time, then room), then the rest.
+  const slots = memos ? slotMemos(memos).rows.flatMap((r) => r.slots) : [];
+  const slotIndex = new Map(slots.flatMap((s, i) => (s.memo ? [[s.memo.slug, i] as const] : [])));
+  const timeOf = new Map(slots.flatMap((s) => (s.memo ? [[s.memo.slug, s.time] as const] : [])));
+  const order = (m: Row) =>
+    m.home || m.page ? -1 : (slotIndex.get(m.slug) ?? Number.MAX_SAFE_INTEGER);
+  const published = (memos?.filter((m) => !m.draft) ?? []).sort((a, b) => order(a) - order(b));
 
   const item = (m: Row) => {
     const active = m.slug === current;
@@ -39,6 +46,11 @@ export function MemoSidebar({ current, variant }: { current?: string; variant: "
             {memoLabel(m, variant === "doc")}
             {mirror && <span className="ml-1.5 font-mono text-xs">(mirror)</span>}
           </span>
+          {timeOf.has(m.slug) && (
+            <span className="text-muted shrink-0 font-mono text-xs font-normal">
+              {timeOf.get(m.slug)}
+            </span>
+          )}
           {m.draft && active && (
             <span className="text-agent-text text-sm font-normal">editing</span>
           )}
