@@ -28,6 +28,7 @@ import type * as lib_tools from "../lib/tools.js";
 import type * as lib_viewer from "../lib/viewer.js";
 import type * as mcp from "../mcp.js";
 import type * as memos from "../memos.js";
+import type * as notifications from "../notifications.js";
 import type * as presence from "../presence.js";
 import type * as profiles from "../profiles.js";
 import type * as runner from "../runner.js";
@@ -62,6 +63,7 @@ declare const fullApi: ApiFromModules<{
   "lib/viewer": typeof lib_viewer;
   mcp: typeof mcp;
   memos: typeof memos;
+  notifications: typeof notifications;
   presence: typeof presence;
   profiles: typeof profiles;
   runner: typeof runner;

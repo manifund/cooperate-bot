@@ -1,8 +1,10 @@
 "use client";
 
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import {
+  useId,
+  useRef,
   useState,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -281,6 +283,37 @@ export function Composer({
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const listId = useId();
+  // @mentions: suggest people while typing a name after @.
+  const attendees = useQuery(api.profiles.attendees);
+  const [caret, setCaret] = useState(0);
+  const [picked, setPicked] = useState(0);
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const token = /(?:^|[^\p{L}\p{N}_@])@([^\s@]*(?: [^\s@]*)?)$/u.exec(body.slice(0, caret));
+  const tokenAt = token ? caret - token[1].length - 1 : null;
+  const q = token?.[1].toLowerCase() ?? "";
+  const options =
+    token && tokenAt !== dismissed
+      ? (attendees ?? [])
+          .filter((p) => {
+            const name = p.name.toLowerCase();
+            return name.startsWith(q) || name.split(/\s+/).some((w) => w.startsWith(q));
+          })
+          .slice(0, 5)
+      : [];
+  const open = options.length > 0 && !(options.length === 1 && options[0].name === token?.[1]);
+  const active = Math.min(picked, options.length - 1);
+
+  function choose(name: string) {
+    if (tokenAt === null) return;
+    const next = `${body.slice(0, tokenAt)}@${name} ${body.slice(caret)}`;
+    const at = tokenAt + name.length + 2;
+    setBody(next);
+    setCaret(at);
+    setPicked(0);
+    requestAnimationFrame(() => box.current?.setSelectionRange(at, at));
+  }
 
   async function submit() {
     if (!body.trim() || busy) return;
@@ -297,6 +330,24 @@ export function Composer({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (open) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const n = options.length;
+        setPicked((active + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+        return;
+      }
+      if ((e.key === "Enter" && !e.metaKey && !e.ctrlKey) || e.key === "Tab") {
+        e.preventDefault();
+        choose(options[active].name);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setDismissed(tokenAt);
+        return;
+      }
+    }
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       void submit();
@@ -305,18 +356,54 @@ export function Composer({
   }
 
   return (
-    <div>
+    <div className="relative">
       <textarea
+        ref={box}
         autoFocus={autoFocus}
         rows={1}
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={(e) => {
+          setBody(e.target.value);
+          setCaret(e.target.selectionStart);
+          setPicked(0);
+        }}
+        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
         onKeyDown={onKeyDown}
         placeholder={placeholder}
         className={`border-line focus:border-ink field-sizing-content w-full resize-none rounded-full border bg-white px-3.5 py-2 text-[14px] focus:rounded-[10px] focus:outline-none ${
           compact ? "min-h-9" : "min-h-10"
         } ${body ? "rounded-[10px]" : ""}`}
       />
+      {open && (
+        <ul
+          id={listId}
+          role="listbox"
+          className="border-line absolute inset-x-0 z-20 mt-1 rounded-xl border bg-white py-1 shadow-[0_8px_30px_rgba(0,0,0,0.14)]"
+        >
+          {options.map((p, i) => (
+            <li
+              key={p._id}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                choose(p.name);
+              }}
+              onMouseEnter={() => setPicked(i)}
+              className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[14px] ${
+                i === active ? "bg-surface" : ""
+              }`}
+            >
+              <Avatar name={p.name} image={p.image} size={20} />
+              <span className="truncate">{p.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {error && <p className="text-reject text-sm">{error}</p>}
       {(body.trim() || onCancel) && (
         <div className="mt-2 flex justify-end gap-1.5">

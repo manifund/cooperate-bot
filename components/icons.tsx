@@ -74,3 +74,15 @@ export const PersonPlusIcon = (p: P) => (
     <path d="M2.75 16.5c.6-2.6 2.6-4 5.25-4s4.65 1.4 5.25 4M15.5 6v5M13 8.5h5" />
   </Icon>
 );
+
+export const BellIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.25 1.75H3.75zM8.25 17.25a1.9 1.9 0 0 0 3.5 0" />
+  </Icon>
+);
+
+export const CheckIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+  </Icon>
+);

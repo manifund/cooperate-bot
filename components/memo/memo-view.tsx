@@ -31,6 +31,7 @@ import { MemoSidebar, memoLabel } from "./memo-sidebar";
 import type { RemoteCursor } from "./presence-cursors";
 import { AuthorNames, AuthorsEditor, ClaimMemo, authorsOf } from "./authors";
 import { AgentTab, CommentsList, SidePanelTabs } from "./side-panel";
+import { useMarkSeen } from "@/components/notifications";
 
 type MemoDoc = NonNullable<ReturnType<typeof useQuery<typeof api.memos.get>>>;
 
@@ -64,6 +65,7 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
   // The homepage and /memos/home are the same room: an organizer editing the homepage
   // shows up, caret and all, for everyone reading it.
   const presence = usePresence(`memo:${memo._id}`);
+  useMarkSeen((n) => n.memoId === memo._id);
   const cursors = useMemo(
     () =>
       presence.others.flatMap((r): RemoteCursor[] =>
@@ -123,6 +125,24 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
       .getElementById(`thread-${anchorId}`)
       ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
+
+  // Links from notifications end in #c-<anchorId>: open that thread.
+  const hashFocus = useRef<(id: string) => void>(null);
+  useEffect(() => {
+    hashFocus.current = (id) => {
+      focusThread(id);
+      focusAnchor(id);
+    };
+  });
+  useEffect(() => {
+    const go = () => {
+      const m = /^#c-(.+)$/.exec(window.location.hash);
+      if (m) setTimeout(() => hashFocus.current?.(decodeURIComponent(m[1])), 300);
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, []);
 
   // Where a margin card wants to sit: level with its highlight, or with the selection
   // being commented on. Viewport coordinates; the margin converts them.
