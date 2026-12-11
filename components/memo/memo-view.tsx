@@ -1,10 +1,23 @@
 "use client";
 
-import type { Editor } from "@tiptap/react";
+import { useEditorState, type Editor } from "@tiptap/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { toggleLink } from "@/components/chat-editor";
+import {
+  BoldIcon,
+  BulletListIcon,
+  HeadingIcon,
+  ImageIcon,
+  ItalicIcon,
+  LinkIcon,
+  NumberedListIcon,
+  QuoteIcon,
+  StrikeIcon,
+  ToolButton,
+} from "@/components/format-icons";
 import { HereNow } from "@/components/here-now";
 import { api } from "@/convex/_generated/api";
 import { useSeededQuery } from "@/lib/seeded-query";
@@ -267,8 +280,6 @@ export function MemoView({ memo, variant }: { memo: MemoDoc; variant: "home" | "
               status={status}
               upload={upload}
               onImages={(files) => insertImagesRef.current?.(files)}
-              onComment={startInline}
-              canComment={!!selection}
             />
           )}
           <article className="mx-auto max-w-[760px] px-5 py-10 sm:px-10">
@@ -434,50 +445,36 @@ function Toolbar({
   status,
   upload,
   onImages,
-  onComment,
-  canComment,
 }: {
   editor: Editor;
   status: SaveStatus;
   upload: string | null;
   onImages: (files: File[]) => void;
-  onComment: () => void;
-  canComment: boolean;
 }) {
   const c = () => editor.chain().focus();
   const picker = useRef<HTMLInputElement>(null);
   const uploading = !!upload?.endsWith("…");
-  const btn = "rounded-lg px-3 py-2 hover:bg-surface";
+  const on = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      bold: e.isActive("bold"),
+      italic: e.isActive("italic"),
+      strike: e.isActive("strike"),
+      link: e.isActive("link"),
+      heading: e.isActive("heading", { level: 2 }),
+      bulletList: e.isActive("bulletList"),
+      orderedList: e.isActive("orderedList"),
+      blockquote: e.isActive("blockquote"),
+    }),
+  });
   return (
-    <div className="border-line sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b bg-white/95 px-5 py-2.5 backdrop-blur sm:px-10">
-      <button
-        className={`${btn} font-bold`}
-        onClick={() => c().toggleBold().run()}
-        aria-label="Bold"
-      >
-        B
-      </button>
-      <button
-        className={`${btn} font-serif italic`}
-        onClick={() => c().toggleItalic().run()}
-        aria-label="Italic"
-      >
-        I
-      </button>
-      <button className={`${btn} font-bold`} onClick={() => c().toggleHeading({ level: 2 }).run()}>
-        H2
-      </button>
-      <button className={btn} onClick={() => c().toggleBulletList().run()}>
-        List
-      </button>
-      <button
-        className={btn}
-        onMouseDown={(e) => e.preventDefault()}
+    <div className="border-line sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b bg-white/95 px-4 py-1.5 backdrop-blur sm:px-9">
+      <ToolButton
+        label="Add an image (or paste or drop one into the memo)"
         onClick={() => picker.current?.click()}
-        title="Add an image (or paste or drop one into the memo)"
       >
-        Image
-      </button>
+        <ImageIcon />
+      </ToolButton>
       <input
         ref={picker}
         type="file"
@@ -490,16 +487,43 @@ function Toolbar({
           if (files.length) onImages(files);
         }}
       />
-      <span className="bg-line mx-1 h-6 w-px" />
-      <button
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={onComment}
-        disabled={!canComment}
-        title={canComment ? undefined : "Select text to comment on it"}
-        className="bg-human-tint hover:bg-human-tint-2 rounded-lg px-4 py-2 disabled:opacity-50"
+      <span className="bg-line mx-1 h-5 w-px" />
+      <ToolButton label="Bold (⌘B)" active={on.bold} onClick={() => c().toggleBold().run()}>
+        <BoldIcon />
+      </ToolButton>
+      <ToolButton label="Italic (⌘I)" active={on.italic} onClick={() => c().toggleItalic().run()}>
+        <ItalicIcon />
+      </ToolButton>
+      <ToolButton label="Strikethrough" active={on.strike} onClick={() => c().toggleStrike().run()}>
+        <StrikeIcon />
+      </ToolButton>
+      <ToolButton label="Link (⌘K)" active={on.link} onClick={() => toggleLink(editor)}>
+        <LinkIcon />
+      </ToolButton>
+      <ToolButton
+        label="Heading"
+        active={on.heading}
+        onClick={() => c().toggleHeading({ level: 2 }).run()}
       >
-        Comment
-      </button>
+        <HeadingIcon />
+      </ToolButton>
+      <ToolButton
+        label="Bulleted list"
+        active={on.bulletList}
+        onClick={() => c().toggleBulletList().run()}
+      >
+        <BulletListIcon />
+      </ToolButton>
+      <ToolButton
+        label="Numbered list"
+        active={on.orderedList}
+        onClick={() => c().toggleOrderedList().run()}
+      >
+        <NumberedListIcon />
+      </ToolButton>
+      <ToolButton label="Quote" active={on.blockquote} onClick={() => c().toggleBlockquote().run()}>
+        <QuoteIcon />
+      </ToolButton>
       <span
         className={`ml-auto text-sm ${
           status === "error" || (upload && !uploading) ? "text-reject" : "text-muted"
