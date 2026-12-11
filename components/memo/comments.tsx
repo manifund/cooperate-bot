@@ -58,6 +58,10 @@ export function Thread({
   const comment = useMutation(api.memos.comment);
   const setResolved = useMutation(api.memos.setResolved);
   const [replying, setReplying] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  // Like Notion: an idle thread with 2+ replies shows its first and last comment, clamped.
+  const collapsed = !active && !expanded && !replying && replies.length >= 2;
+  const shown = collapsed ? replies.slice(-1) : replies;
   const agent = !!agentOf(root);
   const anchored = !!root.anchorId;
   const showComposer = canReply && !root.resolved && (active || replying);
@@ -82,6 +86,8 @@ export function Thread({
       )}
       <CommentBody
         c={root}
+        clamp={collapsed}
+        line={replies.length > 0}
         myProfileId={myProfileId}
         reactions={reacts ? reactions : []}
         canReact={reacts && canReply}
@@ -101,10 +107,23 @@ export function Thread({
           ) : null
         }
       />
-      {replies.map((r) => (
-        <div key={r._id} className="mt-3.5">
+      {collapsed && (
+        <div className="relative pl-[30px]">
+          <span className="bg-line absolute top-0 bottom-0 left-[9.5px] w-px" />
+          <button
+            onClick={() => setExpanded(true)}
+            className="text-muted hover:text-ink pt-2 pb-1 text-[13px] font-medium"
+          >
+            Show {replies.length - 1} {replies.length - 1 === 1 ? "reply" : "replies"}
+          </button>
+        </div>
+      )}
+      {shown.map((r, i) => (
+        <div key={r._id} className={collapsed ? "pt-1.5" : "pt-2.5"}>
           <CommentBody
             c={r}
+            clamp={collapsed}
+            line={i < shown.length - 1}
             myProfileId={myProfileId}
             reactions={reacts ? reactions : []}
             canReact={reacts && canReply}
@@ -186,12 +205,16 @@ function IconButton({
 
 function CommentBody({
   c,
+  clamp = false,
+  line = false,
   myProfileId,
   reactions,
   canReact,
   actions,
 }: {
   c: Comment;
+  clamp?: boolean;
+  line?: boolean;
   myProfileId?: Id<"profiles">;
   reactions: Reaction[];
   canReact: boolean;
@@ -204,18 +227,15 @@ function CommentBody({
   const agentName = agentOf(c);
   return (
     <div>
-      <div className="flex items-center gap-2.5">
-        <Avatar name={c.author?.name ?? "?"} image={c.author?.image} size={28} />
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className={`truncate font-semibold ${agentName ? "text-agent-text" : ""}`}>
+      <div className="flex h-7 items-center gap-2.5">
+        <Avatar name={c.author?.name ?? "?"} image={c.author?.image} size={20} />
+        <p className="flex min-w-0 flex-1 items-baseline gap-1.5 leading-tight">
+          <span className={`truncate font-semibold ${agentName ? "text-agent-text" : ""}`}>
             {c.author?.name ?? "Someone"}
             {agentName && `’s ${agentName}`}
-          </p>
-          <p className="text-muted text-xs">
-            {when(c._creationTime)}
-            {agentName && <span className="text-agent-text font-mono"> · agent</span>}
-          </p>
-        </div>
+          </span>
+          <span className="text-muted shrink-0 text-xs">{when(c._creationTime)}</span>
+        </p>
         <div className="-mr-1.5 flex shrink-0 items-center">
           {canReact && (
             <IconButton
@@ -240,19 +260,22 @@ function CommentBody({
           {actions}
         </div>
       </div>
-      <p className="mt-1.5 break-words whitespace-pre-wrap">{c.body}</p>
-      {mine.length > 0 && (
-        <div className="mt-2" onClick={(e) => e.stopPropagation()}>
-          <ReactChips
-            memoId={c.memoId}
-            commentId={c._id}
-            reactions={mine}
-            myProfileId={myProfileId}
-            canReact={canReact}
-            small
-          />
-        </div>
-      )}
+      <div className="relative pl-[30px]">
+        {line && <span className="bg-line absolute top-0 -bottom-2.5 left-[9.5px] w-px" />}
+        <p className={`break-words whitespace-pre-wrap ${clamp ? "line-clamp-3" : ""}`}>{c.body}</p>
+        {mine.length > 0 && (
+          <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+            <ReactChips
+              memoId={c.memoId}
+              commentId={c._id}
+              reactions={mine}
+              myProfileId={myProfileId}
+              canReact={canReact}
+              small
+            />
+          </div>
+        )}
+      </div>
       {picker && (
         <EmojiPicker
           anchor={picker}
