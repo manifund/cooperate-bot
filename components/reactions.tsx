@@ -185,6 +185,11 @@ export function ReactionChips({
   addButton?: boolean;
 }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  // Who reacted, shown on long-press (phones have no hover) or on tap when you can't react.
+  const [shown, setShown] = useState<{ key: string; rect: DOMRect } | null>(null);
+  const press = useRef<{ timer?: ReturnType<typeof setTimeout>; fired: boolean }>({
+    fired: false,
+  });
   const groups = new Map<string, ReactionItem[]>();
   for (const r of reactions) groups.set(r.key, [...(groups.get(r.key) ?? []), r]);
   const lg = size === "lg";
@@ -200,19 +205,38 @@ export function ReactionChips({
           <button
             key={key}
             type="button"
-            disabled={!canReact}
+            aria-disabled={!canReact}
             aria-pressed={mine}
             aria-label={`${label ?? key} ${who.length}`}
             title={`${who.map((r) => r.name).join(", ")} reacted ${label ?? key}`}
+            onPointerDown={(e) => {
+              if (e.pointerType === "mouse") return;
+              const el = e.currentTarget;
+              press.current.fired = false;
+              clearTimeout(press.current.timer);
+              press.current.timer = setTimeout(() => {
+                press.current.fired = true;
+                setShown({ key, rect: el.getBoundingClientRect() });
+              }, 450);
+            }}
+            onPointerUp={() => clearTimeout(press.current.timer)}
+            onPointerLeave={() => clearTimeout(press.current.timer)}
+            onPointerCancel={() => clearTimeout(press.current.timer)}
+            onContextMenu={(e) => e.preventDefault()}
             onClick={(e) => {
               e.stopPropagation();
-              onToggle(key);
+              if (press.current.fired) {
+                press.current.fired = false;
+                return;
+              }
+              if (canReact) onToggle(key);
+              else setShown({ key, rect: e.currentTarget.getBoundingClientRect() });
             }}
-            className={`inline-flex items-center gap-1 rounded-full font-sans ${base} ${
+            className={`inline-flex items-center gap-1 rounded-full font-sans select-none [-webkit-touch-callout:none] ${base} ${
               mine
                 ? "border-agent bg-agent-tint text-agent-text"
-                : "border-line text-ink enabled:hover:border-agent bg-white"
-            } disabled:cursor-default`}
+                : `border-line text-ink bg-white ${canReact ? "hover:border-agent" : "cursor-default"}`
+            }`}
           >
             {label ?? (
               <span className={lg ? "text-base leading-none" : "text-sm leading-none"}>{key}</span>
@@ -236,7 +260,67 @@ export function ReactionChips({
           onClose={() => setAnchor(null)}
         />
       )}
+      {shown && groups.has(shown.key) && (
+        <WhoReacted
+          anchor={shown.rect}
+          names={groups.get(shown.key)!.map((r) => r.name)}
+          what={labelFor?.(shown.key) ?? shown.key}
+          onClose={() => setShown(null)}
+        />
+      )}
     </>
+  );
+}
+
+// A small popover over a reaction chip naming who left it.
+function WhoReacted({
+  anchor,
+  names,
+  what,
+  onClose,
+}: {
+  anchor: DOMRect;
+  names: string[];
+  what: string;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const { width, height } = el.getBoundingClientRect();
+    const above = anchor.top - 6 - height;
+    const top = above > 8 ? above : anchor.bottom + 6;
+    const left = Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8));
+    setPos({ top, left });
+  }, [anchor]);
+
+  useEffect(() => {
+    const close = () => onClose();
+    // Skip the click that ends the long-press, then close on the next tap anywhere.
+    const t = setTimeout(() => document.addEventListener("pointerdown", close, true), 0);
+    document.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("pointerdown", close, true);
+      document.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [onClose]);
+
+  return createPortal(
+    <div
+      ref={ref}
+      role="tooltip"
+      style={pos ?? { top: anchor.top, left: anchor.left, visibility: "hidden" }}
+      className="bg-ink fixed z-50 max-w-[260px] rounded-lg px-2.5 py-1.5 font-sans text-xs text-white shadow-[0_8px_30px_rgba(0,0,0,0.14)]"
+    >
+      {names.join(", ")} reacted {what}
+    </div>,
+    document.body,
   );
 }
 
